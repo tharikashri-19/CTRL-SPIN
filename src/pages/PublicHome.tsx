@@ -1,0 +1,164 @@
+import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
+import { Navbar } from '../components/common/Navbar';
+import { api } from '../services/api';
+import { getSocket } from '../services/socket';
+import { Trophy, Activity, Sparkles, Flame, Users, Gamepad2, ArrowRight } from 'lucide-react';
+
+export const PublicHome: React.FC = () => {
+  const [eventData, setEventData] = useState<any>(null);
+  const [stats, setStats] = useState<any>({ teams: 0, games: 0, completedRounds: 0, currentRoundNumber: 1 });
+  const [loading, setLoading] = useState(true);
+
+  const fetchStatus = async () => {
+    try {
+      const data = await api.getEventStatus();
+      setEventData(data.event);
+      setStats(data.stats);
+    } catch (e) {
+      console.error('Failed to load event status:', e);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchStatus();
+
+    const socket = getSocket();
+    socket.on('EVENT_UPDATED', fetchStatus);
+    socket.on('ROUND_STARTED', fetchStatus);
+    socket.on('ROUND_SUBMITTED', fetchStatus);
+    socket.on('EVENT_ENDED', fetchStatus);
+    socket.on('EVENT_RESET', fetchStatus);
+
+    return () => {
+      socket.off('EVENT_UPDATED', fetchStatus);
+      socket.off('ROUND_STARTED', fetchStatus);
+      socket.off('ROUND_SUBMITTED', fetchStatus);
+      socket.off('EVENT_ENDED', fetchStatus);
+      socket.off('EVENT_RESET', fetchStatus);
+    };
+  }, []);
+
+  const getStatusDisplay = () => {
+    if (!eventData) return null;
+    const status = eventData.status;
+
+    if (status === 'EVENT_ENDED') {
+      return (
+        <div className="p-8 rounded-3xl bg-gradient-to-r from-amber-500/10 via-yellow-500/20 to-amber-500/10 border-2 border-amber-300 text-center space-y-4 shadow-card-soft">
+          <div className="inline-flex items-center gap-2 px-4 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-bold uppercase tracking-widest">
+            🏆 EVENT COMPLETED
+          </div>
+          <h2 className="text-3xl sm:text-5xl font-black text-slate-900">
+            CTRL+SPIN FINAL RESULTS
+          </h2>
+          <p className="text-slate-600 text-lg max-w-xl mx-auto">
+            The championship has officially ended! View the final team standings and winner presentation.
+          </p>
+          <div className="pt-2 flex justify-center">
+            <Link to="/leaderboard" className="btn-gdg-blue flex items-center gap-2">
+              <Trophy className="w-5 h-5 text-[#FBBC04]" />
+              VIEW FINAL LEADERBOARD
+            </Link>
+          </div>
+        </div>
+      );
+    }
+
+    if (status === 'LIVE' || status === 'ROUND_ACTIVE' || status === 'SCORING') {
+      return (
+        <div className="p-8 rounded-3xl bg-white border border-slate-200 text-center space-y-4 relative overflow-hidden shadow-card-soft">
+          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#4285F4]/10 border border-[#4285F4]/30 text-[#4285F4] text-xs font-extrabold uppercase tracking-widest">
+            <Flame className="w-4 h-4 text-[#4285F4] animate-bounce" />
+            GDG COMPETITION LIVE — ROUND {stats.currentRoundNumber}
+          </div>
+          <h2 className="text-3xl sm:text-5xl font-black text-slate-900 tracking-tight">
+            ROUND {stats.currentRoundNumber} CHALLENGE IN PROGRESS
+          </h2>
+          <p className="text-slate-600 text-lg max-w-xl mx-auto">
+            Teams participate in assigned challenges. Check your team dashboard to view your current game!
+          </p>
+          <div className="pt-4 flex flex-wrap justify-center gap-4">
+            <Link to="/team" className="btn-gdg-blue flex items-center gap-2 text-base px-6 py-3">
+              <Users className="w-5 h-5" />
+              VIEW MY TEAM DASHBOARD
+            </Link>
+            <Link to="/leaderboard" className="btn-gdg-outline flex items-center gap-2 text-base px-6 py-3">
+              <Trophy className="w-5 h-5 text-[#FBBC04]" />
+              LIVE LEADERBOARD
+            </Link>
+          </div>
+        </div>
+      );
+    }
+
+    return (
+      <div className="p-8 rounded-3xl glass-panel text-center space-y-4">
+        <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-slate-200 text-slate-700 text-xs font-bold uppercase tracking-widest">
+          ● PRE-EVENT WAITING ROOM
+        </div>
+        <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-900">
+          EVENT STARTING SOON
+        </h2>
+        <p className="text-slate-600 text-base max-w-lg mx-auto">
+          The GDG CTRL+SPIN competition will begin shortly. Please wait for the event administrator to start Round 1.
+        </p>
+      </div>
+    );
+  };
+
+  return (
+    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
+      <Navbar eventStatus={eventData?.status} currentRoundNumber={stats.currentRoundNumber} />
+
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-10">
+        
+        {/* Hero Header */}
+        <div className="text-center space-y-3 max-w-3xl mx-auto pt-4">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white border border-slate-200 text-[#4285F4] text-xs font-mono font-bold shadow-sm">
+            <Sparkles className="w-3.5 h-3.5" /> GOOGLE DEVELOPER GROUPS TEAM COMPETITION
+          </div>
+          <h1 className="text-5xl sm:text-7xl font-black tracking-tight text-slate-900 font-sans">
+            GDG <span className="text-[#4285F4]">CTRL</span><span className="text-[#EA4335]">+</span><span className="text-[#FBBC04]">SPIN</span>
+          </h1>
+          <p className="text-xl text-slate-500 font-mono tracking-wide">
+            SPIN. PLAY. COMPETE.
+          </p>
+        </div>
+
+        {/* Dynamic Status Display */}
+        {getStatusDisplay()}
+
+        {/* Quick Stats Grid (Light Theme) */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+          <div className="p-5 rounded-2xl glass-panel text-center">
+            <Users className="w-6 h-6 text-[#4285F4] mx-auto mb-2" />
+            <div className="text-3xl font-black text-slate-900 font-mono">{stats.teams}</div>
+            <span className="text-xs uppercase font-mono text-slate-500 font-bold">REGISTERED TEAMS</span>
+          </div>
+
+          <div className="p-5 rounded-2xl glass-panel text-center">
+            <Gamepad2 className="w-6 h-6 text-[#EA4335] mx-auto mb-2" />
+            <div className="text-3xl font-black text-slate-900 font-mono">{stats.games}</div>
+            <span className="text-xs uppercase font-mono text-slate-500 font-bold">ACTIVE GAMES</span>
+          </div>
+
+          <div className="p-5 rounded-2xl glass-panel text-center">
+            <Activity className="w-6 h-6 text-[#34A853] mx-auto mb-2" />
+            <div className="text-3xl font-black text-slate-900 font-mono">Round {stats.currentRoundNumber}</div>
+            <span className="text-xs uppercase font-mono text-slate-500 font-bold">CURRENT ROUND</span>
+          </div>
+
+          <div className="p-5 rounded-2xl glass-panel text-center">
+            <Trophy className="w-6 h-6 text-[#FBBC04] mx-auto mb-2" />
+            <div className="text-3xl font-black text-slate-900 font-mono">{stats.completedRounds}</div>
+            <span className="text-xs uppercase font-mono text-slate-500 font-bold">ROUNDS COMPLETED</span>
+          </div>
+        </div>
+
+      </main>
+    </div>
+  );
+};

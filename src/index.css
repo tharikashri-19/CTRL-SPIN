@@ -1,0 +1,88 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply bg-slate-50 text-slate-900 font-sans antialiased selection:bg-[#4285F4] selection:text-white min-h-screen;
+    background-color: #f8fafc;
+    /* Checked Box Grid Pattern Background */
+    background-image: 
+      linear-gradient(to right, rgba(226, 232, 240, 0.6) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(226, 232, 240, 0.6) 1px, transparent 1px);
+    background-size: 24px 24px;
+    background-position: center center;
+  }
+}
+
+/* GDG Multi-Color Top Stripe */
+.gdg-header-stripe {
+  background: linear-gradient(to right, #4285F4 25%, #EA4335 25% 50%, #FBBC04 50% 75%, #34A853 75%);
+  height: 4px;
+}
+
+/* Light Glassmorphism & Card styling */
+.glass-panel {
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(226, 232, 240, 0.8);
+  box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.04), 0 8px 10px -6px rgba(15, 23, 42, 0.02);
+}
+
+.glass-panel-glow {
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(66, 133, 244, 0.3);
+  box-shadow: 0 12px 30px -5px rgba(66, 133, 244, 0.15);
+}
+
+/* Light Theme Badges & Text Styling */
+.text-glow-blue {
+  color: #4285F4;
+}
+
+.text-glow-red {
+  color: #EA4335;
+}
+
+.text-glow-yellow {
+  color: #d97706;
+}
+
+.text-glow-green {
+  color: #34A853;
+}
+
+/* GDG Action Buttons (Light Mode) */
+.btn-gdg-blue {
+  @apply bg-[#4285F4] hover:bg-[#3367D6] text-white font-bold py-2.5 px-5 rounded-xl transition-all duration-300 shadow-[0_4px_14px_rgba(66,133,244,0.35)] hover:shadow-[0_6px_20px_rgba(66,133,244,0.5)] hover:scale-105 active:scale-95;
+}
+
+.btn-gdg-red {
+  @apply bg-[#EA4335] hover:bg-[#D93025] text-white font-bold py-2.5 px-5 rounded-xl transition-all duration-300 shadow-[0_4px_14px_rgba(234,67,53,0.35)] hover:shadow-[0_6px_20px_rgba(234,67,53,0.5)] hover:scale-105 active:scale-95;
+}
+
+.btn-gdg-outline {
+  @apply border border-slate-300 hover:border-[#4285F4] text-slate-700 hover:text-[#4285F4] bg-white hover:bg-[#4285F4]/5 font-semibold py-2.5 px-4 rounded-xl transition-all duration-200 shadow-sm;
+}
+
+/* Custom Light Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #4285F4;
+}

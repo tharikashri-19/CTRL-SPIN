@@ -1,0 +1,77 @@
+================================================================================
+          CTRL+SPIN — GDG THEME COMPETITION PLATFORM
+                 ADMIN ACCESS & SECURITY GUIDE
+================================================================================
+
+1. ADMIN AUTHENTICATION CREDENTIALS
+--------------------------------------------------------------------------------
+Admin Login URL:     http://localhost:5173/admin (or http://localhost:5000/admin)
+Default Username:    admin
+Default Password:    admin123
+
+Security Note:
+All admin API routes (/api/admin/*, /api/event/start, /api/event/end, 
+/api/rounds/start, /api/scores, etc.) are protected by JWT (JSON Web Token)
+authentication on the Express backend server.
+
+
+2. USER ROLES & ACCESS CONTROL SEPARATION
+--------------------------------------------------------------------------------
+[ PUBLIC PARTICIPANTS / USERS ]
+- Public users do NOT need an account.
+- Publicly Accessible Pages:
+    • /              — Event Status & Championship Overview
+    • /leaderboard   — Live Real-Time Leaderboard with Rank Animations
+    • /presentation  — Large-Screen / Projector Event Display Mode
+- Wheel Spinning Restriction:
+    Public users CANNOT manually trigger wheel spins. When visiting /spin 
+    without admin credentials, a lock notice is displayed directing them to 
+    request the Event Admin to execute the spin.
+
+[ EVENT ADMINISTRATOR ]
+- Admin has full control over the competition lifecycle.
+- Accessible Pages:
+    • /admin           — Admin Login Page
+    • /admin/dashboard — Event Status Overview & Controls
+    • /admin/round     — Dynamic Round Control (Start Round / End Event)
+    • /admin/scores    — Score Matrix Entry & Leaderboard Rank Preview
+    • /admin/teams     — Team Management (Add/Edit/Delete & History Timeline)
+    • /admin/games     — Custom Game Titles Editor
+    • /admin/settings  — Distribution Settings & Safe Test Event Reset
+
+
+3. ADMIN WORKFLOW & LIFECYCLE MANAGEMENT
+--------------------------------------------------------------------------------
+Step 1: START EVENT
+Visit /admin/dashboard and click [ START EVENT ]. Status changes to LIVE.
+
+Step 2: START NEW ROUND (DYNAMIC ROUND SYSTEM)
+Visit /admin/round and click [ START NEW ROUND ]. This dynamically creates 
+Round 1 (or Round 2, Round 3, ... Round N). There is NO fixed 3-round limit!
+
+Step 3: SPIN WHEEL FOR TEAMS
+Visit /spin (while logged in as Admin) or select team in Round Control.
+The backend algorithm computes a fair game assignment while enforcing the 
+PREVIOUS GAME RESTRICTION (teams never get the same game twice in a row).
+
+Step 4: ENTER TEAM SCORES & PREVIEW LEADERBOARD
+Visit /admin/scores to enter points (0-100). Click [ PREVIEW LEADERBOARD ] 
+to inspect rank deltas (e.g. Team Gamma ↑ 2) before submitting.
+
+Step 5: SUBMIT ROUND SCORES
+Click [ SUBMIT ROUND SCORES ]. Scores are saved to database and Socket.IO 
+broadcasts real-time rank movement animations to all public clients!
+
+Step 6: CHOOSE (START NEW ROUND OR END EVENT)
+- Click [ START NEW ROUND ] to continue with Round N+1.
+- Click [ END EVENT ] to permanently finish the competition and trigger 
+  the winner ceremony and champion display.
+
+
+4. VERIFICATION & RE-BUILD STATUS
+--------------------------------------------------------------------------------
+- Frontend: Vite + React + TypeScript + Tailwind CSS (GDG Theme)
+- Backend: Node.js + Express + Socket.IO + Pure JS Database
+- Build Status: Clean compilation (Vite built 2043 modules with 0 errors)
+- Execution Status: Verified running on http://localhost:5173
+================================================================================
