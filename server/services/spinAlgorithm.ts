@@ -1,7 +1,6 @@
 import db from '../db.js';
 
 export interface SpinResult {
-  assignmentId: number;
   teamId: number;
   gameId: number;
   gameName: string;
@@ -12,20 +11,15 @@ export interface SpinResult {
   totalGames: number;
 }
 
-export function generateGameAssignment(eventId: number, roundId: number, roundNumber: number, teamId: number): SpinResult {
-  // 1. Check if team already assigned in current round
-  const existing = db.prepare(`
-    SELECT a.id, g.id as gameId, g.game_name as gameName, g.icon as gameIcon, g.color as gameColor
-    FROM assignments a
-    JOIN games g ON a.game_id = g.id
-    WHERE a.round_id = ? AND a.team_id = ?
-  `).get(roundId, teamId) as any;
-
-  if (existing) {
-    throw new Error(`Team has already received a game for Round ${roundNumber}.`);
-  }
-
-  // 2. Get all active games for event
+/**
+ * Calculates fair game assignment following event rules:
+ * 1. Previous Game Restriction (never repeat game played in immediately previous round)
+ * 2. Fair distribution (favors games with lowest assignment count in current event)
+ * 3. Only chooses among active games
+ * (Does not commit to DB immediately, allowing re-spins)
+ */
+export function calculateFairSpin(eventId: number, roundId: number, roundNumber: number, teamId: number): SpinResult {
+  // 1. Get all active games for event
   const allGames = db.prepare(`
     SELECT id, game_name, icon, color
     FROM games
@@ -37,7 +31,7 @@ export function generateGameAssignment(eventId: number, roundId: number, roundNu
     throw new Error('No active games found for this event.');
   }
 
-  // 3. Find immediately previous game played by this team (round_number - 1)
+  // 2. Find immediately previous game played by this team in round_number - 1
   let previousGameId: number | null = null;
   if (roundNumber > 1) {
     const prevRound = db.prepare(`
@@ -55,7 +49,7 @@ export function generateGameAssignment(eventId: number, roundId: number, roundNu
     }
   }
 
-  // 4. Calculate total distribution counts per game in current event
+  // 3. Calculate total distribution counts per game in current event
   const gameCountsRaw = db.prepare(`
     SELECT game_id, COUNT(*) as count
     FROM assignments
@@ -71,15 +65,15 @@ export function generateGameAssignment(eventId: number, roundId: number, roundNu
     countMap.set(r.game_id, Number(r.count));
   }
 
-  // 5. Filter candidate games enforcing Previous Game Restriction
+  // 4. Filter candidate games enforcing Previous Game Restriction
   let candidates = allGames.filter(g => g.id !== previousGameId);
 
-  // Fallback if all games excluded (e.g. only 1 active game)
+  // Fallback if all games excluded
   if (candidates.length === 0) {
     candidates = allGames;
   }
 
-  // 6. Select game with lowest assignment count for fair distribution
+  // 5. Select game with lowest assignment count for fair distribution
   let minCount = Infinity;
   for (const c of candidates) {
     const cnt = countMap.get(c.id) || 0;
@@ -93,18 +87,10 @@ export function generateGameAssignment(eventId: number, roundId: number, roundNu
   // Randomly pick one among best candidates
   const selectedGame = bestCandidates[Math.floor(Math.random() * bestCandidates.length)];
 
-  // 7. Atomic DB insert
-  const stmt = db.prepare(`
-    INSERT INTO assignments (event_id, round_id, team_id, game_id)
-    VALUES (?, ?, ?, ?)
-  `);
-  const info = stmt.run(eventId, roundId, teamId, selectedGame.id);
-
   // Calculate slice index in order of allGames array
   const sliceIndex = allGames.findIndex(g => g.id === selectedGame.id);
 
   return {
-    assignmentId: Number(info.lastInsertRowid),
     teamId,
     gameId: selectedGame.id,
     gameName: selectedGame.game_name,
@@ -114,4 +100,45 @@ export function generateGameAssignment(eventId: number, roundId: number, roundNu
     sliceIndex: sliceIndex >= 0 ? sliceIndex : 0,
     totalGames: allGames.length
   };
+}
+
+/**
+ * Commits or updates the allocated game for a team in a round in DB
+ */
+export function commitGameAssignment(eventId: number, roundId: number, teamId: number, gameId: number) {
+  // Check if assignment already exists
+  const existing = db.prepare(`
+    SELECT id FROM assignments WHERE round_id = ? AND team_id = ?
+  `).get(roundId, teamId) as { id: number } | undefined;
+
+  let assignmentId: number;
+
+  if (existing) {
+    // Update existing assignment (handles re-spins)
+    db.prepare(`
+      UPDATE assignments
+      SET game_id = ?, assigned_at = CURRENT_TIMESTAMP
+      WHERE id = ?
+    `).run(gameId, existing.id);
+    assignmentId = existing.id;
+  } else {
+    // Insert new assignment
+    const stmt = db.prepare(`
+      INSERT INTO assignments (event_id, round_id, team_id, game_id)
+      VALUES (?, ?, ?, ?)
+    `);
+    const info = stmt.run(eventId, roundId, teamId, gameId);
+    assignmentId = Number(info.lastInsertRowid);
+  }
+
+  // Get details
+  const details = db.prepare(`
+    SELECT a.id, a.round_id, a.team_id, a.game_id, t.team_name, g.game_name, g.icon, g.color
+    FROM assignments a
+    JOIN teams t ON a.team_id = t.id
+    JOIN games g ON a.game_id = g.id
+    WHERE a.id = ?
+  `).get(assignmentId) as any;
+
+  return details;
 }

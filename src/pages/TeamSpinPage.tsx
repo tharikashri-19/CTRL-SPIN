@@ -1,22 +1,24 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Navbar } from '../components/common/Navbar';
+import { AdminSidebar } from '../components/admin/AdminSidebar';
 import { SpinWheel } from '../components/spin/SpinWheel';
 import { api, getAuthToken } from '../services/api';
 import { Team, Game, SpinResultData } from '../types';
-import { Disc, CheckCircle, AlertCircle, Lock, Shield, ArrowRight } from 'lucide-react';
+import { Disc, CheckCircle, AlertCircle, Lock, Shield, ArrowRight, RotateCcw, Check, Sparkles, HelpCircle } from 'lucide-react';
 
 export const TeamSpinPage: React.FC = () => {
   const [teams, setTeams] = useState<Team[]>([]);
   const [games, setGames] = useState<Game[]>([]);
   const [selectedTeamId, setSelectedTeamId] = useState<number | null>(null);
-  const [currentRoundNumber, setCurrentRoundNumber] = useState<number>(1);
-  
+  const [activeRound, setActiveRound] = useState<any | null>(null);
+  const [assignments, setAssignments] = useState<any[]>([]);
+
   const [targetSliceIndex, setTargetSliceIndex] = useState<number | null>(null);
   const [isSpinning, setIsSpinning] = useState(false);
-  const [spinResult, setSpinResult] = useState<SpinResultData | null>(null);
-  const [alreadyAssigned, setAlreadyAssigned] = useState<any>(null);
-  
+  const [pendingSpinResult, setPendingSpinResult] = useState<SpinResultData | null>(null);
+  const [isSubmittingAssignment, setIsSubmittingAssignment] = useState(false);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -33,16 +35,17 @@ export const TeamSpinPage: React.FC = () => {
 
       setTeams(teamsData);
       setGames(gamesData);
-
-      if (roundData.activeRound) {
-        setCurrentRoundNumber(roundData.activeRound.round_number);
-      }
+      setActiveRound(roundData.activeRound || null);
+      setAssignments(roundData.assignments || []);
 
       if (teamsData.length > 0 && !selectedTeamId) {
-        setSelectedTeamId(teamsData[0].id);
+        // Pick first unassigned team if possible
+        const assignedIds = new Set((roundData.assignments || []).map((a: any) => a.team_id));
+        const unassigned = teamsData.find(t => !assignedIds.has(t.id));
+        setSelectedTeamId(unassigned ? unassigned.id : teamsData[0].id);
       }
     } catch (err: any) {
-      setErrorMsg(err.message || 'Failed to load spin data');
+      setErrorMsg(err.message || 'Failed to load wheel spin data');
     } finally {
       setLoading(false);
     }
@@ -52,173 +55,297 @@ export const TeamSpinPage: React.FC = () => {
     fetchData();
   }, []);
 
-  useEffect(() => {
-    if (!selectedTeamId) return;
-    checkTeamAssignment(selectedTeamId);
-  }, [selectedTeamId]);
+  const selectedTeamAssignment = assignments.find(a => a.team_id === selectedTeamId);
+  const selectedTeamName = teams.find(t => t.id === selectedTeamId)?.team_name || 'Select Team';
 
-  const checkTeamAssignment = async (teamId: number) => {
-    try {
-      setSpinResult(null);
-      setErrorMsg(null);
-      setTargetSliceIndex(null);
-      
-      const roundData = await api.getCurrentRound();
-      if (roundData.assignments) {
-        const found = roundData.assignments.find((a: any) => a.team_id === teamId);
-        if (found) {
-          setAlreadyAssigned(found);
-        } else {
-          setAlreadyAssigned(null);
-        }
-      }
-    } catch (e) {
-      // Ignore
-    }
-  };
-
+  // Handle Wheel Spin
   const handleStartSpin = async () => {
     if (!isAdminLoggedIn) {
-      setErrorMsg('🔒 Admin authentication required. Only the Event Admin can trigger wheel spins.');
+      setErrorMsg('🔒 Admin authentication required to spin the wheel.');
+      return;
+    }
+    if (!selectedTeamId || isSpinning) return;
+    if (!activeRound) {
+      setErrorMsg('⚠️ No active round found. Please start a round first in Round Control.');
       return;
     }
 
-    if (!selectedTeamId || isSpinning) return;
-
     try {
       setErrorMsg(null);
+      setSuccessMsg(null);
       setIsSpinning(true);
 
-      const result: SpinResultData = await api.spinWheel(selectedTeamId);
+      // Request fair spin result (without auto-commit so admin can re-spin if needed)
+      const result: SpinResultData = await api.spinWheel(selectedTeamId, false);
 
       setTargetSliceIndex(result.sliceIndex);
-      setSpinResult(result);
+      setPendingSpinResult(result);
     } catch (err: any) {
       setIsSpinning(false);
-      setErrorMsg(err.message || 'Spin failed.');
+      setErrorMsg(err.message || 'Spin calculation failed.');
     }
   };
 
   const handleSpinComplete = () => {
     setIsSpinning(false);
-    if (selectedTeamId) {
-      checkTeamAssignment(selectedTeamId);
+  };
+
+  // Submit and commit allocated game to DB
+  const handleSubmitAssignment = async () => {
+    if (!pendingSpinResult || !selectedTeamId || !activeRound) return;
+
+    try {
+      setIsSubmittingAssignment(true);
+      setErrorMsg(null);
+
+      await api.assignTeamGame(activeRound.id, selectedTeamId, pendingSpinResult.gameId);
+
+      setSuccessMsg(`✅ ${pendingSpinResult.gameName} allocated to ${selectedTeamName} and saved to database!`);
+      setPendingSpinResult(null);
+      
+      // Refresh assignments
+      const roundData = await api.getCurrentRound();
+      setAssignments(roundData.assignments || []);
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Failed to save assignment.');
+    } finally {
+      setIsSubmittingAssignment(false);
     }
   };
 
-  const selectedTeamName = teams.find(t => t.id === selectedTeamId)?.team_name || 'Select Team';
-
   return (
-    <div className="min-h-screen flex flex-col bg-[#0a0e17] text-slate-100">
-      <Navbar currentRoundNumber={currentRoundNumber} />
+    <div className="min-h-screen flex flex-col bg-transparent text-slate-900">
+      <Navbar currentRoundNumber={activeRound?.round_number || 1} />
 
-      <main className="flex-1 max-w-5xl w-full mx-auto px-4 py-8 space-y-8 flex flex-col items-center">
-        
-        {/* Header Title */}
-        <div className="text-center space-y-2">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#4285F4]/10 border border-[#4285F4]/30 text-[#4285F4] text-xs font-mono font-bold uppercase tracking-widest">
-            <Disc className="w-3.5 h-3.5 animate-spin-slow" /> GDG ROUND {currentRoundNumber} GAME WHEEL
-          </div>
-          <h1 className="text-4xl sm:text-5xl font-black text-white">
-            TEAM SPIN WHEEL
-          </h1>
-          <p className="text-slate-400 text-sm font-mono">
-            {isAdminLoggedIn
-              ? 'Admin Wheel Control: Select team and trigger spin for game assignment.'
-              : 'Public View: Wheel spins are controlled exclusively by the Event Administrator.'}
-          </p>
-        </div>
+      <div className="flex-1 max-w-7xl w-full mx-auto flex">
+        {isAdminLoggedIn && <AdminSidebar />}
 
-        {/* Admin Access Restriction Notice */}
-        {!isAdminLoggedIn && (
-          <div className="w-full max-w-lg p-5 rounded-2xl glass-panel-glow border-[#EA4335]/40 text-center space-y-3">
-            <div className="inline-flex items-center gap-2 text-[#EA4335] font-extrabold text-sm uppercase tracking-wider">
-              <Lock className="w-4 h-4" /> ADMIN SPIN CONTROL RESTRICTION
+        <main className="flex-1 p-6 space-y-6 flex flex-col items-center">
+          
+          {/* Header */}
+          <div className="w-full text-center space-y-2 border-b border-slate-200 pb-4">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#4285F4]/10 border border-[#4285F4]/30 text-[#4285F4] text-xs font-mono font-bold uppercase tracking-widest">
+              <Disc className="w-3.5 h-3.5 animate-spin-slow" /> GDG WHEEL CONTROL — ROUND {activeRound?.round_number || 1}
             </div>
-            <p className="text-slate-300 text-sm">
-              Without Admin access, participants cannot manually trigger the wheel. Please ask your Event Admin to log in and spin for your team.
+            <h1 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">
+              TEAM WHEEL SPIN & ALLOCATION
+            </h1>
+            <p className="text-slate-500 text-sm font-sans max-w-xl mx-auto">
+              Spin the wheel to allocate games. Features automatic rule enforcement (no consecutive repeats + fair game balancing) and optional re-spinning before saving.
             </p>
-            <Link to="/admin" className="btn-gdg-red text-xs inline-flex items-center gap-2 mt-2">
-              <Shield className="w-3.5 h-3.5" /> ADMIN LOGIN TO SPIN <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
           </div>
-        )}
 
-        {/* Team Selection Bar */}
-        <div className="w-full max-w-md p-4 rounded-2xl glass-panel space-y-3">
-          <label className="block text-xs font-mono font-bold uppercase text-slate-400">
-            SELECT SPINNING TEAM
-          </label>
-          <div className="relative">
-            <select
-              value={selectedTeamId || ''}
-              onChange={(e) => setSelectedTeamId(Number(e.target.value))}
-              disabled={isSpinning}
-              className="w-full py-3 px-4 rounded-xl bg-slate-900 border border-[#4285F4]/40 text-white font-bold focus:outline-none focus:ring-2 focus:ring-[#4285F4] appearance-none cursor-pointer"
-            >
-              {teams.map((team) => (
-                <option key={team.id} value={team.id} className="bg-slate-900 text-white">
-                  {team.team_name}
-                </option>
-              ))}
-            </select>
-            <div className="absolute right-4 top-3.5 text-[#4285F4] pointer-events-none">
-              ▼
+          {/* Rules Banner */}
+          <div className="w-full max-w-2xl p-3.5 rounded-2xl bg-white border border-slate-200 shadow-sm flex flex-wrap items-center justify-around gap-2 text-xs font-mono text-slate-600">
+            <span className="flex items-center gap-1.5 font-bold text-[#4285F4]">
+              🔄 No Consecutive Repeats
+            </span>
+            <span className="text-slate-300">|</span>
+            <span className="flex items-center gap-1.5 font-bold text-[#34A853]">
+              ⚖️ Fair Balanced Allocation
+            </span>
+            <span className="text-slate-300">|</span>
+            <span className="flex items-center gap-1.5 font-bold text-[#FBBC04]">
+              🎯 Re-Spin Option Supported
+            </span>
+          </div>
+
+          {/* Success / Error Alerts */}
+          {errorMsg && (
+            <div className="w-full max-w-xl p-4 rounded-2xl bg-[#EA4335]/10 border border-[#EA4335]/30 text-[#EA4335] text-sm flex items-center gap-3">
+              <AlertCircle className="w-5 h-5 flex-shrink-0" />
+              <span>{errorMsg}</span>
             </div>
-          </div>
-        </div>
-
-        {/* Error Notification */}
-        {errorMsg && (
-          <div className="w-full max-w-md p-4 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-sm flex items-center gap-3">
-            <AlertCircle className="w-5 h-5 text-rose-400 flex-shrink-0" />
-            <span>{errorMsg}</span>
-          </div>
-        )}
-
-        {/* Spin Wheel Area */}
-        <div className="w-full flex flex-col items-center justify-center space-y-6">
-          <SpinWheel
-            games={games}
-            targetSliceIndex={targetSliceIndex}
-            isSpinning={isSpinning}
-            onSpinComplete={handleSpinComplete}
-          />
-
-          {alreadyAssigned ? (
-            <div className="p-6 rounded-3xl glass-panel-glow border-[#34A853]/40 text-center max-w-md w-full space-y-2">
-              <div className="inline-flex items-center gap-2 text-[#34A853] text-xs font-bold font-mono uppercase tracking-wider">
-                <CheckCircle className="w-4 h-4" /> ASSIGNMENT CONFIRMED
-              </div>
-              <h3 className="text-2xl font-black text-white">
-                {alreadyAssigned.team_name}
-              </h3>
-              <div className="text-sm text-slate-300">
-                Assigned game for Round {currentRoundNumber}:
-              </div>
-              <div className="p-3 rounded-xl bg-[#34A853]/20 border border-[#34A853]/40 text-[#34A853] text-xl font-extrabold tracking-wide mt-2">
-                🎯 {alreadyAssigned.game_name}
-              </div>
-            </div>
-          ) : (
-            <button
-              onClick={handleStartSpin}
-              disabled={isSpinning || !selectedTeamId || !isAdminLoggedIn}
-              className={`btn-gdg-blue text-xl px-10 py-4 rounded-2xl flex items-center gap-3 ${
-                !isAdminLoggedIn || isSpinning ? 'opacity-50 cursor-not-allowed' : ''
-              }`}
-            >
-              {!isAdminLoggedIn ? <Lock className="w-5 h-5" /> : <Disc className={`w-6 h-6 ${isSpinning ? 'animate-spin' : ''}`} />}
-              {isSpinning
-                ? 'SPINNING WHEEL...'
-                : !isAdminLoggedIn
-                ? 'ADMIN LOGIN REQUIRED TO SPIN'
-                : `SPIN WHEEL FOR ${selectedTeamName}`}
-            </button>
           )}
-        </div>
+          {successMsg && (
+            <div className="w-full max-w-xl p-4 rounded-2xl bg-[#34A853]/10 border border-[#34A853]/30 text-[#34A853] text-sm flex items-center gap-3 font-bold">
+              <CheckCircle className="w-5 h-5 flex-shrink-0" />
+              <span>{successMsg}</span>
+            </div>
+          )}
 
-      </main>
+          {/* Team Selector & Status Chips */}
+          <div className="w-full max-w-xl p-5 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-3">
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-mono font-bold uppercase text-slate-500">
+                CHOOSE TEAM TO SPIN
+              </label>
+              <span className="text-[11px] font-mono text-slate-400">
+                {assignments.length} of {teams.length} teams allocated
+              </span>
+            </div>
+
+            <div className="relative">
+              <select
+                value={selectedTeamId || ''}
+                onChange={(e) => {
+                  setSelectedTeamId(Number(e.target.value));
+                  setPendingSpinResult(null);
+                  setSuccessMsg(null);
+                  setErrorMsg(null);
+                }}
+                disabled={isSpinning}
+                className="w-full py-3.5 px-4 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 font-bold text-base focus:outline-none focus:ring-2 focus:ring-[#4285F4] appearance-none cursor-pointer"
+              >
+                {teams.map((team) => {
+                  const isAssigned = assignments.some(a => a.team_id === team.id);
+                  return (
+                    <option key={team.id} value={team.id} className="text-slate-900 font-bold">
+                      {team.team_name} {isAssigned ? '✓ (Allocated)' : '⏳ (Needs Spin)'}
+                    </option>
+                  );
+                })}
+              </select>
+              <div className="absolute right-4 top-4 text-[#4285F4] pointer-events-none text-sm">
+                ▼
+              </div>
+            </div>
+
+            {/* Quick Team Chips */}
+            <div className="pt-2 flex flex-wrap gap-1.5">
+              {teams.map((t) => {
+                const isSelected = t.id === selectedTeamId;
+                const isAssigned = assignments.some(a => a.team_id === t.id);
+                return (
+                  <button
+                    key={t.id}
+                    onClick={() => {
+                      setSelectedTeamId(t.id);
+                      setPendingSpinResult(null);
+                      setSuccessMsg(null);
+                      setErrorMsg(null);
+                    }}
+                    disabled={isSpinning}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shadow-sm ${
+                      isSelected
+                        ? 'bg-[#4285F4] text-white ring-2 ring-[#4285F4]/40 scale-105'
+                        : isAssigned
+                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:border-emerald-400'
+                        : 'bg-slate-100 text-slate-700 border border-slate-200 hover:border-[#4285F4]'
+                    }`}
+                  >
+                    <span>{isAssigned ? '✓' : '●'}</span>
+                    {t.team_name}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Spin Wheel Component */}
+          <div className="w-full flex flex-col items-center justify-center space-y-5">
+            <SpinWheel
+              games={games}
+              targetSliceIndex={targetSliceIndex}
+              isSpinning={isSpinning}
+              onSpinComplete={handleSpinComplete}
+            />
+
+            {/* ACTION BUTTONS: Spin, Re-spin, and Submit Allocation */}
+            <div className="w-full max-w-md flex flex-col items-center space-y-4">
+              
+              {/* 1. If a spin result just landed (Pending Confirmation or Re-spin) */}
+              {pendingSpinResult && !isSpinning && (
+                <div
+                  className="w-full p-6 rounded-3xl bg-white border-2 shadow-lg text-center space-y-4 animate-in fade-in zoom-in-95 duration-200"
+                  style={{ borderColor: pendingSpinResult.gameColor || '#4285F4' }}
+                >
+                  <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-xs font-extrabold font-mono uppercase">
+                    <Sparkles className="w-3.5 h-3.5 text-[#FBBC04]" /> WHEEL LANDED ON:
+                  </div>
+
+                  <div>
+                    <span className="text-xs uppercase font-mono text-slate-400 font-bold block">
+                      {selectedTeamName}
+                    </span>
+                    <h2 className="text-3xl font-black text-slate-900">
+                      🎯 {pendingSpinResult.gameName}
+                    </h2>
+                  </div>
+
+                  <div
+                    className="p-3 rounded-xl text-white font-extrabold text-sm shadow-sm inline-block px-6"
+                    style={{ backgroundColor: pendingSpinResult.gameColor || '#4285F4' }}
+                  >
+                    Allocated Challenge for Round {activeRound?.round_number || 1}
+                  </div>
+
+                  <div className="pt-2 flex flex-col sm:flex-row gap-3 justify-center">
+                    {/* Re-Spin Button */}
+                    <button
+                      onClick={handleStartSpin}
+                      disabled={isSpinning || isSubmittingAssignment}
+                      className="btn-gdg-pill-secondary text-sm py-3 px-5 flex items-center justify-center gap-2 text-slate-700 hover:text-[#EA4335] hover:border-[#EA4335]/40"
+                    >
+                      <RotateCcw className="w-4 h-4 text-[#EA4335]" />
+                      Re-Spin Wheel
+                    </button>
+
+                    {/* Submit and Save to DB Button */}
+                    <button
+                      onClick={handleSubmitAssignment}
+                      disabled={isSubmittingAssignment}
+                      className="bg-[#34A853] hover:bg-[#2d9448] text-white font-black py-3 px-6 rounded-full shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2 text-sm hover:scale-105 active:scale-95"
+                    >
+                      <Check className="w-4 h-4" />
+                      {isSubmittingAssignment ? 'Saving to DB...' : 'Submit & Save to DB'}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* 2. If Team already has confirmed assignment in DB */}
+              {!pendingSpinResult && selectedTeamAssignment && !isSpinning && (
+                <div className="w-full p-6 rounded-3xl bg-white border border-emerald-200 shadow-sm text-center space-y-3">
+                  <div className="inline-flex items-center gap-2 text-emerald-700 bg-emerald-50 border border-emerald-200 px-3.5 py-1 rounded-full text-xs font-bold font-mono uppercase">
+                    <CheckCircle className="w-4 h-4 text-[#34A853]" /> CONFIRMED IN DATABASE
+                  </div>
+                  <h3 className="text-xl font-bold text-slate-900">
+                    {selectedTeamAssignment.team_name}
+                  </h3>
+                  <div className="text-sm text-slate-500">
+                    Assigned Game for Round {activeRound?.round_number || 1}:
+                  </div>
+                  <div
+                    className="p-3.5 rounded-xl text-white font-extrabold text-lg shadow-sm"
+                    style={{ backgroundColor: selectedTeamAssignment.color || '#4285F4' }}
+                  >
+                    🎯 {selectedTeamAssignment.game_name}
+                  </div>
+
+                  <div className="pt-2">
+                    <button
+                      onClick={handleStartSpin}
+                      disabled={isSpinning}
+                      className="text-xs font-mono font-bold text-[#EA4335] hover:underline flex items-center justify-center gap-1.5 mx-auto"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" /> Re-Spin / Change Assignment for {selectedTeamName}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* 3. Primary Spin Button (when team not yet spun or ready to spin) */}
+              {!pendingSpinResult && !selectedTeamAssignment && (
+                <button
+                  onClick={handleStartSpin}
+                  disabled={isSpinning || !selectedTeamId || !isAdminLoggedIn || !activeRound}
+                  className={`btn-gdg-pill-primary text-lg py-4 px-10 rounded-full flex items-center gap-3 ${
+                    !isAdminLoggedIn || isSpinning || !activeRound ? 'opacity-50 cursor-not-allowed' : ''
+                  }`}
+                >
+                  <Disc className={`w-5 h-5 ${isSpinning ? 'animate-spin' : ''}`} />
+                  {isSpinning
+                    ? 'SPINNING WHEEL...'
+                    : `SPIN WHEEL FOR ${selectedTeamName.toUpperCase()}`}
+                </button>
+              )}
+
+            </div>
+          </div>
+
+        </main>
+      </div>
     </div>
   );
 };

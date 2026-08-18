@@ -56,9 +56,10 @@ export const AdminTeamsPage: React.FC = () => {
     }
   };
 
-  const handleDeleteTeam = async (id: number, teamName: string) => {
-    if (!confirm(`Are you sure you want to delete "${teamName}"? This will remove all their round scores.`)) return;
-
+  const handleDeleteTeam = async (id: number, name: string) => {
+    if (!window.confirm(`Are you sure you want to delete "${name}"? This action cannot be undone.`)) {
+      return;
+    }
     try {
       await api.deleteTeam(id);
       fetchTeams();
@@ -67,12 +68,12 @@ export const AdminTeamsPage: React.FC = () => {
     }
   };
 
-  const handleViewHistory = async (id: number) => {
+  const handleViewHistory = async (teamId: number) => {
     try {
-      const data = await api.getTeamHistory(id);
+      const data = await api.getTeamHistory(teamId);
       setHistoryModalData(data);
     } catch (err: any) {
-      alert(err.message || 'Failed to load team history.');
+      alert(err.message || 'Failed to fetch team history.');
     }
   };
 
@@ -89,27 +90,30 @@ export const AdminTeamsPage: React.FC = () => {
 
         <main className="flex-1 p-6 space-y-6">
           
-          <div className="flex items-center justify-between border-b border-slate-800 pb-4">
+          <div className="flex items-center justify-between border-b border-slate-200 pb-4">
             <div>
-              <span className="text-xs font-mono uppercase tracking-widest text-pink-400 font-bold">
+              <span className="text-xs font-mono uppercase tracking-widest text-[#4285F4] font-bold">
                 TEAM MANAGEMENT
               </span>
-              <h1 className="text-3xl font-black text-white">
+              <h1 className="text-3xl font-black text-slate-900 tracking-tight">
                 REGISTERED TEAMS ({teams.length})
               </h1>
+              <p className="text-slate-500 text-sm font-sans mt-1">
+                Add, manage, and inspect performance history for participating competition teams.
+              </p>
             </div>
           </div>
 
           {/* Add Team Form */}
-          <form onSubmit={handleAddTeam} className="p-4 rounded-2xl glass-panel flex flex-col sm:flex-row gap-3">
+          <form onSubmit={handleAddTeam} className="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm flex flex-col sm:flex-row gap-3">
             <input
               type="text"
               value={newTeamName}
               onChange={(e) => setNewTeamName(e.target.value)}
-              placeholder="Enter new team name (e.g. Team Phoenix)"
-              className="flex-1 px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white font-medium focus:border-cyan-400 focus:outline-none"
+              placeholder="Enter new team name (e.g. Alpha Coders)"
+              className="flex-1 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 font-bold focus:outline-none focus:ring-2 focus:ring-[#4285F4]/30"
             />
-            <button type="submit" className="btn-neon-cyan flex items-center gap-2">
+            <button type="submit" className="btn-gdg-blue flex items-center justify-center gap-2">
               <Plus className="w-4 h-4" />
               ADD TEAM
             </button>
@@ -117,22 +121,22 @@ export const AdminTeamsPage: React.FC = () => {
 
           {/* Search Bar */}
           <div className="relative">
-            <Search className="w-5 h-5 text-slate-500 absolute left-3.5 top-3" />
+            <Search className="w-5 h-5 text-slate-400 absolute left-3.5 top-3" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search teams by name..."
-              className="w-full pl-11 pr-4 py-2.5 rounded-xl bg-slate-900/80 border border-slate-800 text-white focus:border-cyan-500 focus:outline-none"
+              className="w-full pl-11 pr-4 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-900 font-medium focus:outline-none focus:ring-2 focus:ring-[#4285F4]/30"
             />
           </div>
 
           {/* Teams Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {filteredTeams.map((team) => (
+            {filteredTeams.map((team, idx) => (
               <div
                 key={team.id}
-                className="p-5 rounded-2xl glass-panel flex items-center justify-between gap-4"
+                className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm flex items-center justify-between gap-4 transition-all hover:shadow-md"
               >
                 {editingTeamId === team.id ? (
                   <div className="flex items-center gap-2 flex-1">
@@ -140,98 +144,119 @@ export const AdminTeamsPage: React.FC = () => {
                       type="text"
                       value={editingName}
                       onChange={(e) => setEditingName(e.target.value)}
-                      className="flex-1 px-3 py-1.5 rounded-lg bg-slate-900 border border-cyan-400 text-white"
+                      className="flex-1 px-3 py-2 rounded-xl bg-slate-50 border border-[#4285F4] text-slate-900 font-bold focus:outline-none"
                       autoFocus
                     />
                     <button
                       onClick={() => handleUpdateTeam(team.id)}
-                      className="p-2 rounded-lg bg-emerald-500/20 text-emerald-400"
+                      className="p-2 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-200 hover:bg-emerald-100"
                     >
                       <Check className="w-4 h-4" />
                     </button>
                     <button
                       onClick={() => setEditingTeamId(null)}
-                      className="p-2 rounded-lg bg-slate-800 text-slate-400"
+                      className="p-2 rounded-xl bg-slate-100 text-slate-500 hover:bg-slate-200"
                     >
                       <X className="w-4 h-4" />
                     </button>
                   </div>
                 ) : (
                   <div>
-                    <h3 className="font-extrabold text-lg text-white">
-                      {team.team_name}
-                    </h3>
-                    <div className="flex items-center gap-3 text-xs font-mono text-slate-400 mt-1">
-                      <span>Played: {team.roundsPlayed || 0} rounds</span>
-                      <span>Total: <strong className="text-cyan-400">{team.totalScore || 0} pts</strong></span>
+                    <div className="flex items-center gap-2">
+                      <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: team.color || '#4285F4' }} />
+                      <h3 className="font-extrabold text-lg text-slate-900">
+                        {team.team_name}
+                      </h3>
                     </div>
+                    <span className="text-xs font-mono font-bold text-slate-400 block mt-0.5">
+                      Total Points: <strong className="text-[#4285F4]">{team.totalScore || 0} PTS</strong> · Played: {team.roundsPlayed || 0} rounds
+                    </span>
                   </div>
                 )}
 
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => handleViewHistory(team.id)}
-                    className="p-2 rounded-xl bg-slate-800 text-cyan-400 hover:bg-cyan-500/20 transition-all text-xs font-bold flex items-center gap-1"
-                    title="View History"
-                  >
-                    <History className="w-4 h-4" />
-                  </button>
-
-                  <button
-                    onClick={() => {
-                      setEditingTeamId(team.id);
-                      setEditingName(team.team_name);
-                    }}
-                    className="p-2 rounded-xl bg-slate-800 text-slate-300 hover:text-white transition-all text-xs"
-                    title="Edit Name"
-                  >
-                    <Edit2 className="w-4 h-4" />
-                  </button>
-
-                  <button
-                    onClick={() => handleDeleteTeam(team.id, team.team_name)}
-                    className="p-2 rounded-xl bg-slate-800 text-rose-400 hover:bg-rose-500/20 transition-all text-xs"
-                    title="Delete Team"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
+                {editingTeamId !== team.id && (
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      onClick={() => handleViewHistory(team.id)}
+                      className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 transition-all"
+                      title="View Round History"
+                    >
+                      <History className="w-4 h-4 text-[#4285F4]" />
+                    </button>
+                    <button
+                      onClick={() => {
+                        setEditingTeamId(team.id);
+                        setEditingName(team.team_name);
+                      }}
+                      className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 transition-all"
+                      title="Edit Team Name"
+                    >
+                      <Edit2 className="w-4 h-4" />
+                    </button>
+                    <button
+                      onClick={() => handleDeleteTeam(team.id, team.team_name)}
+                      className="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 transition-all"
+                      title="Delete Team"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                )}
               </div>
             ))}
           </div>
 
-          {/* History Modal */}
+          {/* Team History Modal */}
           {historyModalData && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md">
-              <div className="w-full max-w-xl glass-panel border border-cyan-500/40 rounded-3xl p-6 space-y-4">
-                <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+            <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
+              <div className="w-full max-w-lg bg-white border border-slate-200 rounded-3xl p-6 space-y-4 shadow-xl">
+                <div className="flex items-center justify-between border-b border-slate-200 pb-3">
                   <div>
-                    <span className="text-xs font-mono uppercase text-cyan-400 font-bold">TEAM HISTORY</span>
-                    <h2 className="text-2xl font-black text-white">{historyModalData.team.team_name}</h2>
+                    <span className="text-xs font-mono uppercase text-[#4285F4] font-bold">PERFORMANCE TIMELINE</span>
+                    <h2 className="text-2xl font-black text-slate-900">
+                      {historyModalData.team.team_name}
+                    </h2>
                   </div>
                   <button
                     onClick={() => setHistoryModalData(null)}
-                    className="p-2 rounded-xl bg-slate-800 text-slate-400"
+                    className="p-2 rounded-xl hover:bg-slate-100 text-slate-400 hover:text-slate-700"
                   >
                     <X className="w-5 h-5" />
                   </button>
                 </div>
 
-                <div className="space-y-2 max-h-[60vh] overflow-y-auto">
-                  {historyModalData.history.map((item: any, idx: number) => (
-                    <div key={idx} className="p-3 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-between text-sm">
-                      <div>
-                        <span className="text-xs font-mono uppercase text-slate-400 block">Round {item.roundNumber}</span>
-                        <span className="font-bold text-white">🎯 {item.gameName}</span>
+                <div className="space-y-2 max-h-80 overflow-y-auto">
+                  {historyModalData.history && historyModalData.history.length > 0 ? (
+                    historyModalData.history.map((h: any, idx: number) => (
+                      <div
+                        key={idx}
+                        className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between"
+                      >
+                        <div>
+                          <span className="text-xs font-mono uppercase text-slate-400 font-bold block">
+                            ROUND {h.roundNumber}
+                          </span>
+                          <span className="font-bold text-slate-800">
+                            🎯 {h.gameName || 'Unassigned'}
+                          </span>
+                        </div>
+                        <span className="font-mono font-extrabold text-[#34A853] bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-lg">
+                          +{h.points || 0} PTS
+                        </span>
                       </div>
-                      <span className="font-mono font-extrabold text-cyan-400">+{item.points} pts</span>
+                    ))
+                  ) : (
+                    <div className="text-center py-6 text-sm text-slate-400">
+                      No rounds recorded for this team yet.
                     </div>
-                  ))}
+                  )}
                 </div>
 
-                <div className="pt-2 border-t border-slate-800 flex justify-between font-mono text-sm font-bold">
-                  <span>TOTAL EVENT SCORE:</span>
-                  <span className="text-cyan-400">{historyModalData.totalScore} POINTS</span>
+                <div className="pt-2 border-t border-slate-200 flex justify-between items-center">
+                  <span className="text-xs font-mono uppercase font-bold text-slate-500">AGGREGATE SCORE</span>
+                  <span className="text-2xl font-black font-mono text-[#4285F4]">
+                    {historyModalData.totalScore} PTS
+                  </span>
                 </div>
               </div>
             </div>

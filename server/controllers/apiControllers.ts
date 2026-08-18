@@ -3,7 +3,7 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import db from '../db.js';
 import { JWT_SECRET } from '../middleware/auth.js';
-import { generateGameAssignment } from '../services/spinAlgorithm.js';
+import { calculateFairSpin, commitGameAssignment } from '../services/spinAlgorithm.js';
 import { broadcastEvent } from '../socket/socketHandler.js';
 
 // Helper to get main event
@@ -376,29 +376,70 @@ export function spinWheel(req: Request, res: Response) {
     return res.status(400).json({ error: 'Event has ended. Spinning is disabled.' });
   }
 
-  const { teamId } = req.body;
+  const { teamId, autoCommit } = req.body;
   if (!teamId) {
     return res.status(400).json({ error: 'Team ID is required.' });
   }
 
   const currentRound = db.prepare('SELECT * FROM rounds WHERE event_id = ? AND status = "ACTIVE" ORDER BY round_number DESC LIMIT 1').get(event.id) as any;
   if (!currentRound) {
-    return res.status(400).json({ error: 'No active round found. Please wait for Admin to start a round.' });
+    return res.status(400).json({ error: 'No active round found. Please start a round first in Round Control.' });
   }
 
   try {
-    const result = generateGameAssignment(event.id, currentRound.id, currentRound.round_number, Number(teamId));
+    const result = calculateFairSpin(event.id, currentRound.id, currentRound.round_number, Number(teamId));
 
-    broadcastEvent('TEAM_SPUN', {
-      teamId,
-      roundNumber: currentRound.round_number,
-      gameName: result.gameName,
-      gameColor: result.gameColor
-    });
+    // If autoCommit is requested, save immediately
+    if (autoCommit) {
+      commitGameAssignment(event.id, currentRound.id, Number(teamId), result.gameId);
+      broadcastEvent('TEAM_SPUN', {
+        teamId: Number(teamId),
+        roundNumber: currentRound.round_number,
+        gameName: result.gameName,
+        gameColor: result.gameColor
+      });
+    }
 
     return res.json(result);
   } catch (err: any) {
     return res.status(400).json({ error: err.message || 'Spin failed.' });
+  }
+}
+
+export function assignTeamGame(req: Request, res: Response) {
+  const event = getActiveEvent();
+  if (!event) return res.status(404).json({ error: 'Event not found' });
+
+  const { roundId, teamId, gameId } = req.body;
+  if (!teamId || !gameId) {
+    return res.status(400).json({ error: 'teamId and gameId are required.' });
+  }
+
+  const currentRound = roundId
+    ? db.prepare('SELECT * FROM rounds WHERE id = ?').get(roundId) as any
+    : db.prepare('SELECT * FROM rounds WHERE event_id = ? AND status = "ACTIVE" ORDER BY round_number DESC LIMIT 1').get(event.id) as any;
+
+  if (!currentRound) {
+    return res.status(400).json({ error: 'Active round not found.' });
+  }
+
+  try {
+    const assignment = commitGameAssignment(event.id, currentRound.id, Number(teamId), Number(gameId));
+
+    db.prepare('INSERT INTO activity_logs (event_id, action, details) VALUES (?, ?, ?)').run(
+      event.id, 'TEAM_ASSIGNED', `Team ${assignment.team_name} assigned ${assignment.game_name} for Round ${currentRound.round_number}`
+    );
+
+    broadcastEvent('TEAM_SPUN', {
+      teamId: Number(teamId),
+      roundNumber: currentRound.round_number,
+      gameName: assignment.game_name,
+      gameColor: assignment.color
+    });
+
+    return res.json({ message: 'Assignment confirmed and saved to database.', assignment });
+  } catch (err: any) {
+    return res.status(400).json({ error: err.message || 'Failed to save assignment.' });
   }
 }
 

@@ -83,9 +83,13 @@ export const api = {
   startNewRound: () => request<{ message: string; round: any }>('/rounds/start', { method: 'POST' }),
 
   // Spin
-  spinWheel: (teamId: number) => request<any>('/spin', {
+  spinWheel: (teamId: number, autoCommit?: boolean) => request<any>('/spin', {
     method: 'POST',
-    body: JSON.stringify({ teamId }),
+    body: JSON.stringify({ teamId, autoCommit }),
+  }),
+  assignTeamGame: (roundId: number, teamId: number, gameId: number) => request<{ message: string; assignment: any }>('/spin/assign', {
+    method: 'POST',
+    body: JSON.stringify({ roundId, teamId, gameId }),
   }),
 
   // Scores

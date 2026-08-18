@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Game } from '../../types';
 import { soundFx } from '../../services/sound';
-import { Brain, Code, Puzzle, Zap, Trophy, Sparkles, AlertCircle } from 'lucide-react';
 import confetti from 'canvas-confetti';
 
 interface SpinWheelProps {
@@ -10,13 +9,6 @@ interface SpinWheelProps {
   isSpinning: boolean;
   onSpinComplete: () => void;
 }
-
-const ICON_MAP: Record<string, any> = {
-  brain: Brain,
-  code: Code,
-  puzzle: Puzzle,
-  zap: Zap,
-};
 
 export const SpinWheel: React.FC<SpinWheelProps> = ({
   games,
@@ -29,10 +21,13 @@ export const SpinWheel: React.FC<SpinWheelProps> = ({
   const animationFrameRef = useRef<number | null>(null);
   const lastSliceRef = useRef<number>(-1);
 
+  // Default GDG 4-color fallback palette
+  const defaultPalette = ['#4285F4', '#EA4335', '#FBBC04', '#34A853'];
+
   const totalSlices = games.length > 0 ? games.length : 4;
   const sliceAngle = (Math.PI * 2) / totalSlices;
 
-  // Render Canvas Wheel
+  // Render Canvas Wheel in GDG Light Theme
   const drawWheel = (angle: number) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -43,25 +38,29 @@ export const SpinWheel: React.FC<SpinWheelProps> = ({
     const height = canvas.height;
     const centerX = width / 2;
     const centerY = height / 2;
-    const radius = Math.min(centerX, centerY) - 20;
+    const radius = Math.min(centerX, centerY) - 18;
 
     ctx.clearRect(0, 0, width, height);
 
-    // Outer Neon Glow Ring
+    // 1. Outer Ring with subtle shadow
     ctx.save();
     ctx.beginPath();
     ctx.arc(centerX, centerY, radius + 10, 0, Math.PI * 2);
-    ctx.strokeStyle = '#00f0ff';
+    ctx.fillStyle = '#ffffff';
+    ctx.shadowColor = 'rgba(66, 133, 244, 0.25)';
+    ctx.shadowBlur = 16;
+    ctx.shadowOffsetY = 4;
+    ctx.fill();
     ctx.lineWidth = 4;
-    ctx.shadowColor = '#00f0ff';
-    ctx.shadowBlur = 15;
+    ctx.strokeStyle = '#e2e8f0';
     ctx.stroke();
     ctx.restore();
 
-    // Draw Slices
+    // 2. Draw Slices with vibrant GDG Colors
     games.forEach((game, index) => {
       const startAngle = angle + index * sliceAngle;
       const endAngle = startAngle + sliceAngle;
+      const sliceColor = game.color || defaultPalette[index % defaultPalette.length];
 
       ctx.save();
       ctx.beginPath();
@@ -69,50 +68,50 @@ export const SpinWheel: React.FC<SpinWheelProps> = ({
       ctx.arc(centerX, centerY, radius, startAngle, endAngle);
       ctx.closePath();
 
-      // Alternate gradient styling
-      const grad = ctx.createRadialGradient(centerX, centerY, 10, centerX, centerY, radius);
-      grad.addColorStop(0, '#0f172a');
-      grad.addColorStop(1, game.color || '#00f0ff');
-
-      ctx.fillStyle = grad;
+      ctx.fillStyle = sliceColor;
       ctx.fill();
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = '#080c14';
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = '#ffffff';
       ctx.stroke();
 
-      // Text and Icon
+      // Text inside Slice
       ctx.save();
       ctx.translate(centerX, centerY);
       ctx.rotate(startAngle + sliceAngle / 2);
       ctx.textAlign = 'right';
       ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 16px Outfit, sans-serif';
-      ctx.shadowColor = '#000000';
-      ctx.shadowBlur = 6;
-      ctx.fillText(game.game_name, radius - 40, 6);
+      ctx.font = 'bold 15px Google Sans, Outfit, sans-serif';
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.4)';
+      ctx.shadowBlur = 4;
+      ctx.shadowOffsetY = 1;
+      ctx.fillText(game.game_name, radius - 24, 5);
       ctx.restore();
 
       ctx.restore();
     });
 
-    // Center Cap
+    // 3. Center Hub Cap (White with GDG Colors)
     ctx.save();
     ctx.beginPath();
-    ctx.arc(centerX, centerY, 40, 0, Math.PI * 2);
-    ctx.fillStyle = '#080c14';
-    ctx.shadowColor = '#00f0ff';
-    ctx.shadowBlur = 20;
+    ctx.arc(centerX, centerY, 42, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffffff';
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.15)';
+    ctx.shadowBlur = 12;
     ctx.fill();
     ctx.lineWidth = 3;
-    ctx.strokeStyle = '#00f0ff';
+    ctx.strokeStyle = '#4285F4';
     ctx.stroke();
 
-    // Inner Emblem
-    ctx.fillStyle = '#00f0ff';
-    ctx.font = 'bold 12px JetBrains Mono, monospace';
+    // Center Logo / Text
+    ctx.fillStyle = '#0f172a';
+    ctx.font = '900 11px Google Sans, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('CTRL+SPIN', centerX, centerY);
+    ctx.fillText('GDG', centerX, centerY - 6);
+
+    ctx.fillStyle = '#4285F4';
+    ctx.font = 'bold 9px monospace';
+    ctx.fillText('CTRL+SPIN', centerX, centerY + 8);
     ctx.restore();
   };
 
@@ -125,12 +124,11 @@ export const SpinWheel: React.FC<SpinWheelProps> = ({
     if (!isSpinning || targetSliceIndex === null) return;
 
     let startTime: number | null = null;
-    const spinDuration = 4500; // 4.5 seconds smooth decelerating spin
+    const spinDuration = 4200; // 4.2 seconds smooth decelerating spin
     const numRotations = 5; // 5 full 360-degree rotations
 
     // Target slice angle alignment (Top pointer is at -90deg or 1.5 * PI)
     const targetSliceCenterAngle = targetSliceIndex * sliceAngle + sliceAngle / 2;
-    // Pointer is at top (-PI/2), so wheel angle needs to align:
     const finalWheelAngle = (3 * Math.PI) / 2 - targetSliceCenterAngle + numRotations * Math.PI * 2;
     const startAngle = rotationAngle % (Math.PI * 2);
 
@@ -161,8 +159,8 @@ export const SpinWheel: React.FC<SpinWheelProps> = ({
         // Spin finished
         soundFx.playWin();
         confetti({
-          particleCount: 80,
-          spread: 70,
+          particleCount: 90,
+          spread: 80,
           origin: { y: 0.6 }
         });
         onSpinComplete();
@@ -179,18 +177,18 @@ export const SpinWheel: React.FC<SpinWheelProps> = ({
   }, [isSpinning, targetSliceIndex]);
 
   return (
-    <div className="relative flex flex-col items-center justify-center p-4">
+    <div className="relative flex flex-col items-center justify-center p-2">
       {/* Top Pointer Indicator */}
-      <div className="z-10 -mb-5 flex flex-col items-center animate-bounce">
-        <div className="w-0 h-0 border-l-[18px] border-l-transparent border-r-[18px] border-r-transparent border-t-[30px] border-t-cyan-400 filter drop-shadow-[0_0_10px_rgba(0,240,255,0.9)]" />
+      <div className="z-10 -mb-4 flex flex-col items-center animate-bounce">
+        <div className="w-0 h-0 border-l-[16px] border-l-transparent border-r-[16px] border-r-transparent border-t-[28px] border-t-[#EA4335] filter drop-shadow-[0_4px_6px_rgba(234,67,53,0.4)]" />
       </div>
 
-      {/* Canvas Container */}
-      <div className="relative p-3 rounded-full bg-slate-900/80 border border-cyan-500/30 shadow-[0_0_40px_rgba(0,240,255,0.15)]">
+      {/* Canvas Container in Light GDG Card */}
+      <div className="relative p-2 rounded-full bg-white/95 border-2 border-slate-200 shadow-[0_12px_40px_rgba(66,133,244,0.15)]">
         <canvas
           ref={canvasRef}
-          width={440}
-          height={440}
+          width={420}
+          height={420}
           className="max-w-full h-auto rounded-full"
         />
       </div>

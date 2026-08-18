@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Navbar } from '../../components/common/Navbar';
 import { AdminSidebar } from '../../components/admin/AdminSidebar';
 import { api } from '../../services/api';
-import { Settings, RefreshCw, Save, AlertTriangle, Shield } from 'lucide-react';
+import { Settings, RefreshCw, Save, AlertTriangle, Shield, Check } from 'lucide-react';
 
 export const AdminSettingsPage: React.FC = () => {
   const [eventName, setEventName] = useState('CTRL+SPIN Championship');
@@ -75,132 +75,136 @@ export const AdminSettingsPage: React.FC = () => {
 
         <main className="flex-1 p-6 space-y-6">
           
-          <div className="flex items-center justify-between border-b border-slate-800 pb-4">
+          <div className="flex items-center justify-between border-b border-slate-200 pb-4">
             <div>
-              <span className="text-xs font-mono uppercase tracking-widest text-pink-400 font-bold">
+              <span className="text-xs font-mono uppercase tracking-widest text-[#4285F4] font-bold">
                 EVENT CONFIGURATION
               </span>
-              <h1 className="text-3xl font-black text-white">
+              <h1 className="text-3xl font-black text-slate-900 tracking-tight">
                 EVENT & DISTRIBUTION SETTINGS
               </h1>
+              <p className="text-slate-500 text-sm font-sans mt-1">
+                Configure competition title, score bounds, and system reset parameters.
+              </p>
             </div>
           </div>
 
           {message && (
-            <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-sm">
-              {message}
+            <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm font-bold flex items-center gap-2">
+              <Check className="w-4 h-4 text-emerald-600" />
+              <span>{message}</span>
             </div>
           )}
 
           {/* Settings Form */}
-          <form onSubmit={handleSaveSettings} className="p-6 rounded-2xl glass-panel space-y-6 max-w-2xl">
-            <h2 className="text-lg font-extrabold text-white font-mono flex items-center gap-2">
-              <Settings className="w-5 h-5 text-cyan-400" />
+          <form onSubmit={handleSaveSettings} className="p-6 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-6 max-w-2xl">
+            <h2 className="text-lg font-black text-slate-900 font-sans flex items-center gap-2">
+              <Settings className="w-5 h-5 text-[#4285F4]" />
               GAME DISTRIBUTION & SCORE LIMITS
             </h2>
 
-            <div>
-              <label className="block text-xs font-mono font-bold uppercase text-slate-400 mb-1.5">
-                EVENT TITLE
-              </label>
-              <input
-                type="text"
-                value={eventName}
-                onChange={(e) => setEventName(e.target.value)}
-                className="w-full px-4 py-3 rounded-xl bg-slate-900 border border-slate-700 text-white font-bold"
-              />
-            </div>
-
-            <div className="grid grid-cols-3 gap-4">
+            <div className="space-y-4">
               <div>
-                <label className="block text-xs font-mono font-bold uppercase text-slate-400 mb-1.5">
-                  MIN GAME ASSIGNMENTS
+                <label className="block text-xs font-mono font-bold uppercase text-slate-500 mb-1.5">
+                  EVENT NAME
                 </label>
                 <input
-                  type="number"
-                  value={minAssignments}
-                  onChange={(e) => setMinAssignments(Number(e.target.value))}
-                  className="w-full px-4 py-3 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono font-bold"
+                  type="text"
+                  value={eventName}
+                  onChange={(e) => setEventName(e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 font-bold focus:outline-none focus:ring-2 focus:ring-[#4285F4]/30"
                 />
               </div>
 
-              <div>
-                <label className="block text-xs font-mono font-bold uppercase text-slate-400 mb-1.5">
-                  MIN SCORE PER ROUND
-                </label>
-                <input
-                  type="number"
-                  value={minScore}
-                  onChange={(e) => setMinScore(Number(e.target.value))}
-                  className="w-full px-4 py-3 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono font-bold"
-                />
-              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-mono font-bold uppercase text-slate-500 mb-1.5">
+                    MINIMUM SCORE
+                  </label>
+                  <input
+                    type="number"
+                    value={minScore}
+                    onChange={(e) => setMinScore(Number(e.target.value))}
+                    className="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 font-bold focus:outline-none"
+                  />
+                </div>
 
-              <div>
-                <label className="block text-xs font-mono font-bold uppercase text-slate-400 mb-1.5">
-                  MAX SCORE PER ROUND
-                </label>
-                <input
-                  type="number"
-                  value={maxScore}
-                  onChange={(e) => setMaxScore(Number(e.target.value))}
-                  className="w-full px-4 py-3 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono font-bold"
-                />
+                <div>
+                  <label className="block text-xs font-mono font-bold uppercase text-slate-500 mb-1.5">
+                    MAXIMUM SCORE
+                  </label>
+                  <input
+                    type="number"
+                    value={maxScore}
+                    onChange={(e) => setMaxScore(Number(e.target.value))}
+                    className="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 font-bold focus:outline-none"
+                  />
+                </div>
               </div>
             </div>
 
-            <button type="submit" className="btn-neon-cyan flex items-center gap-2">
+            <button
+              type="submit"
+              className="btn-gdg-blue flex items-center gap-2"
+            >
               <Save className="w-4 h-4" />
               SAVE SETTINGS
             </button>
           </form>
 
-          {/* Test Reset Area */}
-          <div className="p-6 rounded-2xl border border-rose-500/30 bg-rose-500/5 space-y-4 max-w-2xl">
-            <h2 className="text-lg font-extrabold text-rose-400 font-mono flex items-center gap-2">
+          {/* Reset Event Box */}
+          <div className="p-6 rounded-2xl bg-rose-50 border border-rose-200 space-y-3 max-w-2xl">
+            <div className="flex items-center gap-2 text-rose-700 font-black text-base">
               <AlertTriangle className="w-5 h-5" />
-              TEST MODE / EVENT RESET
-            </h2>
-            <p className="text-xs text-slate-400">
-              Clear test data, delete all generated test rounds, wheel assignments, and score records to restart clean for the live event.
+              DANGER ZONE: RESET EVENT DATA
+            </div>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              Resetting will wipe all created rounds, wheel spin assignments, and recorded scores. Registered teams and game configurations will be preserved.
             </p>
             <button
+              type="button"
               onClick={() => setShowResetModal(true)}
-              className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-sm shadow-[0_0_15px_rgba(244,63,94,0.4)]"
+              className="btn-gdg-red text-xs py-2 px-4"
             >
-              RESET EVENT TEST DATA
+              RESET COMPETITION DATA
             </button>
           </div>
 
-          {/* Double Confirmation Modal */}
+          {/* Reset Confirmation Modal */}
           {showResetModal && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md">
-              <div className="w-full max-w-md glass-panel border border-rose-500/50 rounded-3xl p-6 space-y-6">
-                <h2 className="text-2xl font-black text-rose-400">CONFIRM EVENT RESET</h2>
-                <p className="text-sm text-slate-300">
-                  This will delete all test rounds, wheel assignments, and score records. Type <code className="text-rose-400 font-bold">RESET</code> below to confirm.
+            <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
+              <div className="w-full max-w-md bg-white border border-slate-200 rounded-3xl p-6 space-y-4 shadow-xl text-center">
+                <div className="w-14 h-14 rounded-2xl bg-rose-50 text-[#EA4335] mx-auto flex items-center justify-center">
+                  <AlertTriangle className="w-7 h-7" />
+                </div>
+                <h3 className="text-2xl font-black text-slate-900">
+                  CONFIRM EVENT RESET
+                </h3>
+                <p className="text-slate-500 text-sm">
+                  Type <strong className="text-rose-600 font-mono">RESET</strong> below to confirm deletion of rounds and scores:
                 </p>
-
                 <input
                   type="text"
                   value={confirmText}
                   onChange={(e) => setConfirmText(e.target.value)}
                   placeholder="Type RESET"
-                  className="w-full px-4 py-3 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono font-bold"
+                  className="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-rose-300 text-slate-900 font-mono font-bold text-center uppercase"
                 />
-
-                <div className="flex justify-end gap-3">
+                <div className="flex gap-3 pt-2">
                   <button
-                    onClick={() => setShowResetModal(false)}
-                    className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 font-bold"
+                    onClick={() => {
+                      setShowResetModal(false);
+                      setConfirmText('');
+                    }}
+                    className="flex-1 py-2.5 rounded-xl border border-slate-200 text-slate-600 font-bold hover:bg-slate-50"
                   >
-                    CANCEL
+                    Cancel
                   </button>
                   <button
                     onClick={handleResetEvent}
-                    className="btn-neon-magenta bg-rose-600 hover:bg-rose-500"
+                    className="flex-1 btn-gdg-red py-2.5 rounded-xl"
                   >
-                    PERFORM RESET
+                    Confirm Reset
                   </button>
                 </div>
               </div>

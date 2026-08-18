@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, Users, Gamepad2, PlayCircle, Edit3, Settings, LogOut, Shield } from 'lucide-react';
+import { LayoutDashboard, Users, Gamepad2, PlayCircle, Edit3, Settings, LogOut, Shield, Disc } from 'lucide-react';
 import { clearAuthToken } from '../../services/api';
 
 export const AdminSidebar: React.FC = () => {
@@ -15,6 +15,7 @@ export const AdminSidebar: React.FC = () => {
   const navItems = [
     { label: 'Dashboard', path: '/admin/dashboard', icon: LayoutDashboard, color: '#4285F4' },
     { label: 'Round Control', path: '/admin/round', icon: PlayCircle, color: '#34A853' },
+    { label: 'Spin Wheel', path: '/admin/spin', icon: Disc, color: '#EA4335' },
     { label: 'Score Entry', path: '/admin/scores', icon: Edit3, color: '#EA4335' },
     { label: 'Team Management', path: '/admin/teams', icon: Users, color: '#4285F4' },
     { label: 'Game Settings', path: '/admin/games', icon: Gamepad2, color: '#FBBC04' },

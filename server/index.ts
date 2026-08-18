@@ -28,6 +28,7 @@ import {
   getCurrentRound,
   startNewRound,
   spinWheel,
+  assignTeamGame,
   saveScore,
   submitRoundScores,
   getLeaderboard,
@@ -73,6 +74,7 @@ app.get('/api/rounds/current', getCurrentRound);
 
 // Public Wheel Spin (Backend validation & assignment)
 app.post('/api/spin', spinWheel);
+app.post('/api/spin/assign', requireAdmin, assignTeamGame);
 
 // Protected Admin Controls
 app.post('/api/event/start', requireAdmin, startEvent);

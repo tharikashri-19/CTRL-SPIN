@@ -3,7 +3,7 @@ import { Navbar } from '../../components/common/Navbar';
 import { AdminSidebar } from '../../components/admin/AdminSidebar';
 import { api } from '../../services/api';
 import { Game } from '../../types';
-import { Gamepad2, Edit2, Check, X, Brain, Code, Puzzle, Zap } from 'lucide-react';
+import { Gamepad2, Edit2, Check, X, Brain, Code, Puzzle, Zap, Sparkles } from 'lucide-react';
 
 export const AdminGamesPage: React.FC = () => {
   const [games, setGames] = useState<Game[]>([]);
@@ -47,14 +47,17 @@ export const AdminGamesPage: React.FC = () => {
 
         <main className="flex-1 p-6 space-y-6">
           
-          <div className="flex items-center justify-between border-b border-slate-800 pb-4">
+          <div className="flex items-center justify-between border-b border-slate-200 pb-4">
             <div>
-              <span className="text-xs font-mono uppercase tracking-widest text-pink-400 font-bold">
+              <span className="text-xs font-mono uppercase tracking-widest text-[#4285F4] font-bold">
                 GAME MANAGEMENT
               </span>
-              <h1 className="text-3xl font-black text-white">
-                COMPETITION GAMES (4 GAMES)
+              <h1 className="text-3xl font-black text-slate-900 tracking-tight">
+                COMPETITION GAMES (4 GDG GAMES)
               </h1>
+              <p className="text-slate-500 text-sm font-sans mt-1">
+                Customize titles and icons for the four competition challenges displayed on the wheel and team pages.
+              </p>
             </div>
           </div>
 
@@ -62,7 +65,7 @@ export const AdminGamesPage: React.FC = () => {
             {games.map((game, index) => (
               <div
                 key={game.id}
-                className="p-6 rounded-2xl glass-panel border-cyan-500/20 flex items-center justify-between gap-4"
+                className="p-6 rounded-2xl bg-white border border-slate-200 shadow-sm flex items-center justify-between gap-4 transition-all hover:shadow-md"
               >
                 {editingGameId === game.id ? (
                   <div className="flex items-center gap-2 flex-1">
@@ -70,18 +73,18 @@ export const AdminGamesPage: React.FC = () => {
                       type="text"
                       value={editingName}
                       onChange={(e) => setEditingName(e.target.value)}
-                      className="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-cyan-400 text-white font-bold"
+                      className="flex-1 px-4 py-2.5 rounded-xl bg-slate-50 border border-[#4285F4] text-slate-900 font-bold focus:outline-none focus:ring-2 focus:ring-[#4285F4]/30"
                       autoFocus
                     />
                     <button
                       onClick={() => handleUpdateGame(game.id)}
-                      className="p-2 rounded-xl bg-emerald-500/20 text-emerald-400"
+                      className="p-2.5 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-200 hover:bg-emerald-100"
                     >
                       <Check className="w-5 h-5" />
                     </button>
                     <button
                       onClick={() => setEditingGameId(null)}
-                      className="p-2 rounded-xl bg-slate-800 text-slate-400"
+                      className="p-2.5 rounded-xl bg-slate-100 text-slate-500 hover:bg-slate-200"
                     >
                       <X className="w-5 h-5" />
                     </button>
@@ -89,17 +92,17 @@ export const AdminGamesPage: React.FC = () => {
                 ) : (
                   <div className="flex items-center gap-4">
                     <div
-                      className="w-12 h-12 rounded-xl flex items-center justify-center font-bold text-slate-950 font-mono text-lg shadow-[0_0_15px_rgba(0,240,255,0.4)]"
-                      style={{ backgroundColor: game.color || '#00f0ff' }}
+                      className="w-12 h-12 rounded-xl flex items-center justify-center font-black text-white font-mono text-lg shadow-sm"
+                      style={{ backgroundColor: game.color || '#4285F4' }}
                     >
                       #{index + 1}
                     </div>
                     <div>
-                      <h3 className="font-extrabold text-xl text-white">
+                      <h3 className="font-extrabold text-xl text-slate-900">
                         {game.game_name}
                       </h3>
-                      <span className="text-xs font-mono text-slate-400">
-                        Icon: {game.icon || 'gamepad'}
+                      <span className="text-xs font-mono font-bold text-slate-400">
+                        Icon: {game.icon || 'gamepad'} · Color: <span style={{ color: game.color }}>{game.color}</span>
                       </span>
                     </div>
                   </div>
@@ -111,9 +114,9 @@ export const AdminGamesPage: React.FC = () => {
                       setEditingGameId(game.id);
                       setEditingName(game.game_name);
                     }}
-                    className="btn-neon-outline text-xs flex items-center gap-1.5"
+                    className="btn-gdg-outline text-xs flex items-center gap-1.5 py-2 px-3"
                   >
-                    <Edit2 className="w-4 h-4" /> EDIT
+                    <Edit2 className="w-3.5 h-3.5" /> EDIT
                   </button>
                 )}
               </div>

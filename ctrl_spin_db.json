@@ -77,6 +77,13 @@
       "team_name": "power house",
       "created_at": "2026-08-18T16:12:11.529Z",
       "updated_at": "2026-08-18T16:12:11.529Z"
+    },
+    {
+      "id": 10,
+      "event_id": 1,
+      "team_name": "h",
+      "created_at": "2026-08-18T16:31:17.646Z",
+      "updated_at": "2026-08-18T16:31:17.646Z"
     }
   ],
   "games": [
@@ -88,7 +95,7 @@
       "color": "#00f0ff",
       "is_active": 1,
       "created_at": "2026-08-18T10:03:34.155Z",
-      "updated_at": "2026-08-18T10:20:24.040Z"
+      "updated_at": "2026-08-18T16:13:49.885Z"
     },
     {
       "id": 2,
@@ -132,7 +139,17 @@
     }
   ],
   "assignments": [],
-  "scores": [],
+  "scores": [
+    {
+      "id": 1,
+      "event_id": 1,
+      "round_id": 1,
+      "team_id": 1,
+      "points": 1,
+      "submitted_at": "2026-08-18T16:22:28.510Z",
+      "updated_at": "2026-08-18T16:22:33.296Z"
+    }
+  ],
   "admins": [
     {
       "id": 1,
@@ -166,11 +183,11 @@
   ],
   "counters": {
     "events": 1,
-    "teams": 9,
+    "teams": 10,
     "games": 4,
     "rounds": 1,
     "assignments": 0,
-    "scores": 0,
+    "scores": 1,
     "admins": 1,
     "activity_logs": 3
   }
