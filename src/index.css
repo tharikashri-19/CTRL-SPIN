@@ -3,16 +3,80 @@
 @tailwind utilities;
 
 @layer base {
-  body {
-    @apply bg-slate-50 text-slate-900 font-sans antialiased selection:bg-[#4285F4] selection:text-white min-h-screen;
-    background-color: #f8fafc;
-    /* Checked Box Grid Pattern Background */
-    background-image: 
-      linear-gradient(to right, rgba(226, 232, 240, 0.6) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(226, 232, 240, 0.6) 1px, transparent 1px);
-    background-size: 24px 24px;
-    background-position: center center;
+  html, body {
+    background-color: #fafafa !important;
+    min-height: 100%;
   }
+  body {
+    @apply text-slate-900 font-sans antialiased overflow-x-hidden;
+    color: #0f172a;
+  }
+  *, *::before, *::after {
+    box-sizing: border-box;
+  }
+}
+
+
+/* Slow Floating Animations matching GDG CIT UI */
+@keyframes floatSlow1 {
+  0%, 100% {
+    transform: translateY(0px) translateX(0px) rotate(0deg);
+  }
+  33% {
+    transform: translateY(-24px) translateX(16px) rotate(4deg);
+  }
+  66% {
+    transform: translateY(12px) translateX(-10px) rotate(-3deg);
+  }
+}
+
+@keyframes floatSlow2 {
+  0%, 100% {
+    transform: translateY(0px) translateX(0px) rotate(0deg);
+  }
+  33% {
+    transform: translateY(22px) translateX(-18px) rotate(-6deg);
+  }
+  66% {
+    transform: translateY(-16px) translateX(12px) rotate(5deg);
+  }
+}
+
+@keyframes floatSlow3 {
+  0%, 100% {
+    transform: translateY(0px) translateX(0px) scale(1) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-30px) translateX(20px) scale(1.04) rotate(8deg);
+  }
+}
+
+@keyframes floatSlow4 {
+  0%, 100% {
+    transform: translateY(0px) translateX(0px) rotate(0deg);
+  }
+  40% {
+    transform: translateY(-18px) translateX(-22px) rotate(-5deg);
+  }
+  80% {
+    transform: translateY(18px) translateX(14px) rotate(4deg);
+  }
+}
+
+.animate-float-slow-1 {
+  animation: floatSlow1 14s ease-in-out infinite;
+}
+
+.animate-float-slow-2 {
+  animation: floatSlow2 18s ease-in-out infinite;
+}
+
+.animate-float-slow-3 {
+  animation: floatSlow3 22s ease-in-out infinite;
+}
+
+.animate-float-slow-4 {
+  animation: floatSlow4 16s ease-in-out infinite;
 }
 
 /* GDG Multi-Color Top Stripe */
@@ -23,10 +87,10 @@
 
 /* Light Glassmorphism & Card styling */
 .glass-panel {
-  background: rgba(255, 255, 255, 0.85);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(226, 232, 240, 0.8);
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(226, 232, 240, 0.85);
   box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.04), 0 8px 10px -6px rgba(15, 23, 42, 0.02);
 }
 
@@ -36,6 +100,19 @@
   -webkit-backdrop-filter: blur(16px);
   border: 1px solid rgba(66, 133, 244, 0.3);
   box-shadow: 0 12px 30px -5px rgba(66, 133, 244, 0.15);
+}
+
+/* GDG Pill Badges & Buttons */
+.gdg-pill-badge {
+  @apply inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold font-mono tracking-wider shadow-sm;
+}
+
+.btn-gdg-pill-primary {
+  @apply bg-[#4285F4] hover:bg-[#3367D6] text-white font-extrabold py-3.5 px-7 rounded-full transition-all duration-300 shadow-[0_4px_16px_rgba(66,133,244,0.35)] hover:shadow-[0_6px_22px_rgba(66,133,244,0.5)] hover:scale-105 active:scale-95 flex items-center gap-2 text-base;
+}
+
+.btn-gdg-pill-secondary {
+  @apply bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 hover:border-slate-300 font-extrabold py-3.5 px-7 rounded-full transition-all duration-300 shadow-sm hover:shadow-md hover:scale-105 active:scale-95 flex items-center gap-2 text-base;
 }
 
 /* Light Theme Badges & Text Styling */

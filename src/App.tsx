@@ -1,5 +1,6 @@
 import React from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { GDGBackground } from './components/common/GDGBackground';
 import { PublicHome } from './pages/PublicHome';
 import { MemberTeamPage } from './pages/MemberTeamPage';
 import { LiveLeaderboardPage } from './pages/LiveLeaderboardPage';
@@ -18,7 +19,9 @@ import { TeamSpinPage } from './pages/TeamSpinPage';
 export const App: React.FC = () => {
   return (
     <Router>
-      <Routes>
+      <GDGBackground />
+      <div className="relative z-10 min-h-screen">
+        <Routes>
         {/* Public & Member Routes */}
         <Route path="/" element={<PublicHome />} />
         <Route path="/team" element={<MemberTeamPage />} />
@@ -40,6 +43,7 @@ export const App: React.FC = () => {
         {/* Fallback */}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      </div>
     </Router>
   );
 };

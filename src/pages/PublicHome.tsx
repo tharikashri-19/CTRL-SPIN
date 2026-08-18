@@ -110,22 +110,50 @@ export const PublicHome: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
+    <div className="min-h-screen flex flex-col bg-transparent text-slate-900">
       <Navbar eventStatus={eventData?.status} currentRoundNumber={stats.currentRoundNumber} />
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-10">
         
-        {/* Hero Header */}
-        <div className="text-center space-y-3 max-w-3xl mx-auto pt-4">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white border border-slate-200 text-[#4285F4] text-xs font-mono font-bold shadow-sm">
-            <Sparkles className="w-3.5 h-3.5" /> GOOGLE DEVELOPER GROUPS TEAM COMPETITION
+        {/* Hero Header matching GDG on Campus CIT UI */}
+        <div className="text-center space-y-4 max-w-4xl mx-auto pt-6 pb-2">
+          {/* Active Badge Pill */}
+          <div className="gdg-pill-badge mx-auto">
+            <span className="w-2.5 h-2.5 rounded-full bg-[#34A853] animate-pulse" />
+            240+ Active Developers · CIT Chapter
           </div>
-          <h1 className="text-5xl sm:text-7xl font-black tracking-tight text-slate-900 font-sans">
-            GDG <span className="text-[#4285F4]">CTRL</span><span className="text-[#EA4335]">+</span><span className="text-[#FBBC04]">SPIN</span>
+
+          {/* Main Title */}
+          <h1 className="text-5xl sm:text-7xl md:text-8xl font-black tracking-tight font-sans text-slate-900 leading-none">
+            <span className="text-[#4285F4]">GDG</span>{' '}
+            <span className="text-slate-800">on Campus</span>
+            <div className="text-[#34A853] text-4xl sm:text-6xl md:text-7xl font-extrabold mt-1">
+              CIT
+            </div>
           </h1>
-          <p className="text-xl text-slate-500 font-mono tracking-wide">
-            SPIN. PLAY. COMPETE.
+
+          <p className="text-xs sm:text-sm uppercase font-mono tracking-widest text-slate-400 font-bold">
+            COIMBATORE INSTITUTE OF TECHNOLOGY
           </p>
+
+          {/* Subheading "We Build. We Spin." */}
+          <h2 className="text-3xl sm:text-5xl font-black text-slate-900 tracking-tight pt-1">
+            We <span className="text-[#4285F4]">Build.</span> We <span className="text-[#EA4335]">Spin.</span>
+          </h2>
+
+          <p className="text-slate-600 text-base sm:text-lg max-w-2xl mx-auto font-sans leading-relaxed">
+            The official Google Developer Group on Campus team competition platform. Spin the wheel, complete real-world challenges, and level up with peer developers.
+          </p>
+
+          {/* Pill Action Buttons */}
+          <div className="pt-4 flex flex-wrap justify-center items-center gap-4">
+            <Link to="/team" className="btn-gdg-pill-primary">
+              Go to Dashboard <ArrowRight className="w-5 h-5" />
+            </Link>
+            <Link to="/leaderboard" className="btn-gdg-pill-secondary">
+              <Trophy className="w-5 h-5 text-[#FBBC04]" /> Explore Leaderboard
+            </Link>
+          </div>
         </div>
 
         {/* Dynamic Status Display */}

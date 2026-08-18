@@ -31,6 +31,7 @@ export interface EventStats {
 export interface Team {
   id: number;
   team_name: string;
+  color?: string;
   totalScore?: number;
   roundsPlayed?: number;
   created_at?: string;

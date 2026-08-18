@@ -96,7 +96,7 @@ export const MemberTeamPage: React.FC = () => {
   const selectedTeamName = teams.find(t => t.id === selectedTeamId)?.team_name || 'Select Team';
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
+    <div className="min-h-screen flex flex-col bg-transparent text-slate-900">
       <Navbar currentRoundNumber={currentRoundNumber} />
 
       <main className="flex-1 max-w-5xl w-full mx-auto px-4 py-8 space-y-8">
@@ -114,25 +114,53 @@ export const MemberTeamPage: React.FC = () => {
           </p>
         </div>
 
-        {/* Team Selector Dropdown */}
-        <div className="max-w-md mx-auto p-5 rounded-2xl glass-panel space-y-2 shadow-sm">
-          <label className="block text-xs font-mono font-bold uppercase text-slate-500">
-            SELECT YOUR TEAM
-          </label>
-          <div className="relative">
-            <select
-              value={selectedTeamId || ''}
-              onChange={(e) => handleTeamChange(Number(e.target.value))}
-              className="w-full py-3.5 px-4 rounded-xl bg-white border border-slate-300 text-slate-900 font-bold text-lg focus:outline-none focus:ring-2 focus:ring-[#4285F4] cursor-pointer shadow-sm appearance-none"
-            >
-              {teams.map((team) => (
-                <option key={team.id} value={team.id} className="text-slate-900 font-bold">
-                  {team.team_name}
-                </option>
-              ))}
-            </select>
-            <div className="absolute right-4 top-4 text-[#4285F4] pointer-events-none text-sm">
-              ▼
+        {/* Team Selector Dropdown & Quick Chips */}
+        <div className="max-w-xl mx-auto p-6 rounded-2xl glass-panel space-y-4 shadow-sm">
+          <div className="space-y-2">
+            <label className="block text-xs font-mono font-bold uppercase text-slate-500">
+              SELECT YOUR TEAM
+            </label>
+            <div className="relative">
+              <select
+                value={selectedTeamId || ''}
+                onChange={(e) => handleTeamChange(Number(e.target.value))}
+                className="w-full py-3.5 px-4 rounded-xl bg-white border border-slate-300 text-slate-900 font-bold text-lg focus:outline-none focus:ring-2 focus:ring-[#4285F4] cursor-pointer shadow-sm appearance-none"
+              >
+                {teams.map((team) => (
+                  <option key={team.id} value={team.id} className="text-slate-900 font-bold">
+                    {team.team_name}
+                  </option>
+                ))}
+              </select>
+              <div className="absolute right-4 top-4 text-[#4285F4] pointer-events-none text-sm">
+                ▼
+              </div>
+            </div>
+          </div>
+
+          {/* Interactive Team Quick Chips */}
+          <div className="pt-1">
+            <span className="block text-[11px] font-mono uppercase font-bold text-slate-400 mb-2">
+              QUICK TEAM SELECTION:
+            </span>
+            <div className="flex flex-wrap gap-2">
+              {teams.map((t) => {
+                const isSelected = t.id === selectedTeamId;
+                return (
+                  <button
+                    key={t.id}
+                    onClick={() => handleTeamChange(t.id)}
+                    className={`px-3.5 py-1.5 rounded-xl font-bold text-xs transition-all duration-200 shadow-sm flex items-center gap-1.5 ${
+                      isSelected
+                        ? 'bg-[#4285F4] text-white shadow-[#4285F4]/30 ring-2 ring-[#4285F4]/40 scale-105'
+                        : 'bg-white text-slate-700 border border-slate-200 hover:border-[#4285F4] hover:text-[#4285F4] hover:bg-[#4285F4]/5'
+                    }`}
+                  >
+                    <span className="w-2 h-2 rounded-full" style={{ backgroundColor: isSelected ? '#ffffff' : (t.color || '#4285F4') }} />
+                    {t.team_name}
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>

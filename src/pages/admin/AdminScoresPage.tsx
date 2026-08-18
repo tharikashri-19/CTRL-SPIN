@@ -105,7 +105,7 @@ export const AdminScoresPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#080c14] text-slate-100">
+    <div className="min-h-screen flex flex-col bg-transparent text-slate-900">
       <Navbar />
 
       <div className="flex-1 max-w-7xl w-full mx-auto flex">
