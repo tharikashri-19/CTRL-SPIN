@@ -31,6 +31,9 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
   const data = await response.json();
 
   if (!response.ok) {
+    if (response.status === 401 && endpoint !== '/admin/login') {
+      clearAuthToken();
+    }
     throw new Error(data.error || 'An unexpected error occurred.');
   }
 
@@ -70,12 +73,17 @@ export const api = {
   deleteTeam: (id: number) => request<any>(`/teams/${id}`, { method: 'DELETE' }),
   getTeamHistory: (id: number) => request<any>(`/teams/${id}/history`),
 
-  // Games
+  // Games (Max 4 Games)
   getGames: () => request<any[]>('/games'),
-  updateGame: (id: number, data: { gameName: string; icon?: string; color?: string }) => request<any>(`/games/${id}`, {
+  createGame: (data: { gameName: string; icon?: string; color?: string }) => request<any>('/games', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  }),
+  updateGame: (id: number, data: { gameName?: string; icon?: string; color?: string; isActive?: number | boolean }) => request<any>(`/games/${id}`, {
     method: 'PUT',
     body: JSON.stringify(data),
   }),
+  deleteGame: (id: number) => request<any>(`/games/${id}`, { method: 'DELETE' }),
 
   // Rounds
   getRounds: () => request<any[]>('/rounds'),

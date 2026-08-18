@@ -35,6 +35,7 @@ CREATE TABLE IF NOT EXISTS games (
     game_name VARCHAR(100) NOT NULL UNIQUE,
     icon VARCHAR(50) DEFAULT 'gamepad',
     color VARCHAR(20) DEFAULT '#4285F4',
+    is_active INT DEFAULT 1,
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
@@ -43,14 +44,15 @@ CREATE TABLE IF NOT EXISTS rounds (
     id SERIAL PRIMARY KEY,
     event_id INT REFERENCES events(id) ON DELETE CASCADE,
     round_number INT NOT NULL,
-    status VARCHAR(50) NOT NULL DEFAULT 'CREATED', -- CREATED, ACTIVE, SUBMITTED
+    status VARCHAR(50) NOT NULL DEFAULT 'CREATED', -- CREATED, ACTIVE, COMPLETED
     started_at TIMESTAMPTZ DEFAULT NOW(),
-    ended_at TIMESTAMPTZ
+    completed_at TIMESTAMPTZ
 );
 
 -- 5. ASSIGNMENTS TABLE (Team <-> Game wheel spin results per round)
 CREATE TABLE IF NOT EXISTS assignments (
     id SERIAL PRIMARY KEY,
+    event_id INT REFERENCES events(id) ON DELETE CASCADE,
     round_id INT REFERENCES rounds(id) ON DELETE CASCADE,
     team_id INT REFERENCES teams(id) ON DELETE CASCADE,
     game_id INT REFERENCES games(id) ON DELETE CASCADE,
@@ -61,10 +63,11 @@ CREATE TABLE IF NOT EXISTS assignments (
 -- 6. SCORES TABLE
 CREATE TABLE IF NOT EXISTS scores (
     id SERIAL PRIMARY KEY,
+    event_id INT REFERENCES events(id) ON DELETE CASCADE,
     round_id INT REFERENCES rounds(id) ON DELETE CASCADE,
     team_id INT REFERENCES teams(id) ON DELETE CASCADE,
     game_id INT REFERENCES games(id) ON DELETE CASCADE,
-    score_value INT NOT NULL CHECK (score_value >= 0),
+    points INT NOT NULL DEFAULT 0 CHECK (points >= 0),
     scored_at TIMESTAMPTZ DEFAULT NOW()
 );
 
@@ -79,24 +82,45 @@ CREATE TABLE IF NOT EXISTS admins (
 -- 8. ACTIVITY LOGS TABLE
 CREATE TABLE IF NOT EXISTS activity_logs (
     id SERIAL PRIMARY KEY,
-    action_type VARCHAR(100) NOT NULL,
-    details JSONB,
+    event_id INT REFERENCES events(id) ON DELETE CASCADE,
+    action VARCHAR(100) NOT NULL,
+    details TEXT,
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
+
+-- =========================================================
+-- ROW LEVEL SECURITY (RLS) CONFIGURATION
+-- Grant full read/write access for application operations
+-- =========================================================
+
+-- Disable RLS restrictions to allow backend API full read & write access
+ALTER TABLE events DISABLE ROW LEVEL SECURITY;
+ALTER TABLE teams DISABLE ROW LEVEL SECURITY;
+ALTER TABLE games DISABLE ROW LEVEL SECURITY;
+ALTER TABLE rounds DISABLE ROW LEVEL SECURITY;
+ALTER TABLE assignments DISABLE ROW LEVEL SECURITY;
+ALTER TABLE scores DISABLE ROW LEVEL SECURITY;
+ALTER TABLE admins DISABLE ROW LEVEL SECURITY;
+ALTER TABLE activity_logs DISABLE ROW LEVEL SECURITY;
 
 -- =========================================================
 -- GDG SEED DATA INSERTION
 -- =========================================================
 
--- Insert GDG 4-color default games
-INSERT INTO games (game_name, icon, color) VALUES
-('Memory Challenge', 'brain', '#4285F4'),  -- GDG Blue
-('Coding Battle', 'code', '#EA4335'),      -- GDG Red
-('Puzzle Quest', 'puzzle', '#FBBC04'),     -- GDG Yellow
-('Speed Quiz', 'zap', '#34A853')           -- GDG Green
+-- 1. Insert Initial Event
+INSERT INTO events (id, event_name, description, rules, status)
+VALUES (1, 'GDG CTRL+SPIN Championship', 'Google Developer Groups Dynamic Interactive Competition', 'Teams participate in game rounds. Only Admin can trigger wheel spins and score entries.', 'READY')
+ON CONFLICT (id) DO NOTHING;
+
+-- 2. Insert GDG 4-color default games
+INSERT INTO games (game_name, icon, color, is_active) VALUES
+('Memory Challenge', 'brain', '#4285F4', 1),  -- GDG Blue
+('Coding Battle', 'code', '#EA4335', 1),      -- GDG Red
+('Puzzle Quest', 'puzzle', '#FBBC04', 1),     -- GDG Yellow
+('Speed Quiz', 'zap', '#34A853', 1)           -- GDG Green
 ON CONFLICT (game_name) DO NOTHING;
 
--- Insert GDG sample teams
+-- 3. Insert GDG sample teams
 INSERT INTO teams (team_name, color) VALUES
 ('Alpha Developers', '#4285F4'),
 ('Beta Hackers', '#EA4335'),
@@ -104,7 +128,7 @@ INSERT INTO teams (team_name, color) VALUES
 ('Delta Engineers', '#34A853')
 ON CONFLICT (team_name) DO NOTHING;
 
--- Insert Initial Event
-INSERT INTO events (event_name, description, rules, status) VALUES
-('GDG CTRL+SPIN Championship', 'Google Developer Groups Dynamic Interactive Competition', 'Teams participate in game rounds. Only Admin can trigger wheel spins and score entries.', 'READY')
-ON CONFLICT DO NOTHING;
+-- 4. Insert Default Admin (username: admin, password: gdg@2026new)
+INSERT INTO admins (username, password_hash)
+VALUES ('admin', '$2a$10$7fYf7jjq3cwILxfa35i.QOC2LUPySLbA69.RTxBx7HYI4XUCtLW4G')
+ON CONFLICT (username) DO UPDATE SET password_hash = EXCLUDED.password_hash;

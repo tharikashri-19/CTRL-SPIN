@@ -1,37 +1,44 @@
 import { Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import db from '../db.js';
+import { supabase } from '../supabaseClient.js';
 import { JWT_SECRET } from '../middleware/auth.js';
 import { calculateFairSpin, commitGameAssignment } from '../services/spinAlgorithm.js';
 import { broadcastEvent } from '../socket/socketHandler.js';
 
-// Helper to get main event
-export function getActiveEvent() {
-  return db.prepare('SELECT * FROM events ORDER BY id ASC LIMIT 1').get() as any;
+// Helper to get active event from Supabase
+export async function getActiveEvent(): Promise<any> {
+  const { data: event } = await supabase.from('events').select('*').limit(1).maybeSingle();
+  return event;
 }
 
 // ----------------------------------------------------
-// AUTH CONTROLLER
+// AUTH CONTROLLER (Supabase Admins Table)
 // ----------------------------------------------------
-export function adminLogin(req: Request, res: Response) {
+export async function adminLogin(req: Request, res: Response) {
   const { username, password } = req.body;
   if (!username || !password) {
     return res.status(400).json({ error: 'Username and password are required.' });
   }
 
-  const admin = db.prepare('SELECT * FROM admins WHERE username = ?').get(username) as any;
-  if (!admin) {
+  const { data: admin, error } = await supabase
+    .from('admins')
+    .select('*')
+    .eq('username', username.trim())
+    .maybeSingle();
+
+  if (error || !admin) {
     return res.status(401).json({ error: 'Invalid admin credentials.' });
   }
 
-  const isMatch = bcrypt.compareSync(password, admin.password_hash);
+  const adminData = admin as any;
+  const isMatch = bcrypt.compareSync(password, adminData.password_hash);
   if (!isMatch) {
     return res.status(401).json({ error: 'Invalid admin credentials.' });
   }
 
-  const token = jwt.sign({ id: admin.id, username: admin.username }, JWT_SECRET, { expiresIn: '24h' });
-  return res.json({ token, admin: { id: admin.id, username: admin.username } });
+  const token = jwt.sign({ id: adminData.id, username: adminData.username }, JWT_SECRET, { expiresIn: '24h' });
+  return res.json({ token, admin: { id: adminData.id, username: adminData.username } });
 }
 
 export function getAdminMe(req: Request, res: Response) {
@@ -40,337 +47,489 @@ export function getAdminMe(req: Request, res: Response) {
 }
 
 // ----------------------------------------------------
-// EVENT CONTROLLER
+// EVENT LIFECYCLE CONTROLLER (Supabase Events Table)
 // ----------------------------------------------------
-export function getEventStatus(req: Request, res: Response) {
-  const event = getActiveEvent();
-  if (!event) {
-    return res.status(444).json({ error: 'No event initialized.' });
+export async function getEventStatus(req: Request, res: Response) {
+  try {
+    const event = await getActiveEvent();
+    if (!event) return res.status(404).json({ error: 'Event not found in Supabase.' });
+
+    const [{ count: teamCount }, { count: gameCount }, { count: completedRoundsCount }, { data: activeRound }] = await Promise.all([
+      supabase.from('teams').select('*', { count: 'exact', head: true }),
+      supabase.from('games').select('*', { count: 'exact', head: true }).eq('is_active', 1),
+      supabase.from('rounds').select('*', { count: 'exact', head: true }).eq('event_id', event.id).eq('status', 'COMPLETED'),
+      supabase.from('rounds').select('round_number').eq('event_id', event.id).eq('status', 'ACTIVE').order('round_number', { ascending: false }).limit(1).maybeSingle()
+    ]);
+
+    const activeRoundData = activeRound as any;
+    return res.json({
+      event,
+      stats: {
+        teams: teamCount || 0,
+        games: gameCount || 0,
+        completedRounds: completedRoundsCount || 0,
+        currentRoundNumber: activeRoundData ? activeRoundData.round_number : (completedRoundsCount ? (completedRoundsCount + 1) : 1)
+      }
+    });
+  } catch (err: any) {
+    return res.status(500).json({ error: err.message || 'Failed to get event status.' });
   }
+}
 
-  const teamsCount = db.prepare('SELECT COUNT(*) as count FROM teams WHERE event_id = ?').get(event.id) as any;
-  const gamesCount = db.prepare('SELECT COUNT(*) as count FROM games WHERE event_id = ? AND is_active = 1').get(event.id) as any;
-  const completedRounds = db.prepare('SELECT COUNT(*) as count FROM rounds WHERE event_id = ? AND status = "COMPLETED"').get(event.id) as any;
-  const currentRound = db.prepare('SELECT * FROM rounds WHERE event_id = ? AND status = "ACTIVE" ORDER BY round_number DESC LIMIT 1').get(event.id) as any;
+export async function startEvent(req: Request, res: Response) {
+  const event = await getActiveEvent();
+  if (!event) return res.status(404).json({ error: 'Event not found in Supabase.' });
 
-  return res.json({
-    event,
-    stats: {
-      teams: teamsCount ? teamsCount.count : 0,
-      games: gamesCount ? gamesCount.count : 0,
-      completedRounds: completedRounds ? completedRounds.count : 0,
-      currentRoundNumber: currentRound ? currentRound.round_number : (completedRounds ? completedRounds.count : 0)
-    },
-    currentRound
+  await supabase
+    .from('events')
+    .update({ status: 'LIVE', started_at: new Date().toISOString() })
+    .eq('id', event.id);
+
+  await supabase.from('activity_logs').insert({
+    event_id: event.id,
+    action: 'EVENT_STARTED',
+    details: 'Admin started the competition'
   });
+
+  broadcastEvent('EVENT_STARTED', { status: 'LIVE' });
+  return res.json({ message: 'Event is now LIVE!', status: 'LIVE' });
 }
 
-export function startEvent(req: Request, res: Response) {
-  const event = getActiveEvent();
-  if (!event) return res.status(404).json({ error: 'Event not found' });
+export async function endEvent(req: Request, res: Response) {
+  const event = await getActiveEvent();
+  if (!event) return res.status(404).json({ error: 'Event not found in Supabase.' });
 
-  if (event.status === 'LIVE' || event.status === 'ROUND_ACTIVE' || event.status === 'SCORING') {
-    return res.status(400).json({ error: 'Event is already live.' });
+  await supabase
+    .from('events')
+    .update({ status: 'EVENT_ENDED', ended_at: new Date().toISOString() })
+    .eq('id', event.id);
+
+  // Complete any active round
+  await supabase
+    .from('rounds')
+    .update({ status: 'COMPLETED', completed_at: new Date().toISOString() })
+    .eq('event_id', event.id)
+    .eq('status', 'ACTIVE');
+
+  // Compute Winner
+  const { data: scores } = await supabase.from('scores').select('team_id, points');
+  const scoreTotals = new Map<number, number>();
+  if (scores) {
+    for (const s of (scores as any[])) {
+      scoreTotals.set(s.team_id, (scoreTotals.get(s.team_id) || 0) + s.points);
+    }
   }
 
-  if (event.status === 'EVENT_ENDED') {
-    return res.status(400).json({ error: 'Cannot start an ended event.' });
+  const { data: teams } = await supabase.from('teams').select('*');
+  let winner = null;
+  let maxScore = -1;
+  if (teams) {
+    for (const t of (teams as any[])) {
+      const pts = scoreTotals.get(t.id) || 0;
+      if (pts > maxScore) {
+        maxScore = pts;
+        winner = { ...t, totalScore: pts };
+      }
+    }
   }
 
-  db.prepare(`
-    UPDATE events
-    SET status = 'LIVE', started_at = CURRENT_TIMESTAMP
-    WHERE id = ?
-  `).run(event.id);
-
-  db.prepare('INSERT INTO activity_logs (event_id, action, details) VALUES (?, ?, ?)').run(
-    event.id, 'EVENT_STARTED', 'Admin started the competition'
-  );
-
-  broadcastEvent('EVENT_UPDATED', { status: 'LIVE' });
-  return res.json({ message: 'Event started successfully', status: 'LIVE' });
+  broadcastEvent('EVENT_ENDED', { status: 'EVENT_ENDED', winner });
+  return res.json({ message: 'Event concluded.', status: 'EVENT_ENDED', winner });
 }
 
-export function endEvent(req: Request, res: Response) {
-  const event = getActiveEvent();
-  if (!event) return res.status(404).json({ error: 'Event not found' });
+export async function resetEvent(req: Request, res: Response) {
+  const event = await getActiveEvent();
+  if (!event) return res.status(404).json({ error: 'Event not found in Supabase.' });
 
-  if (event.status === 'EVENT_ENDED') {
-    return res.status(400).json({ error: 'Event has already been ended.' });
-  }
+  // Delete all scores, assignments, rounds, and logs for event
+  await Promise.all([
+    supabase.from('scores').delete().neq('id', 0),
+    supabase.from('assignments').delete().neq('id', 0),
+    supabase.from('rounds').delete().neq('id', 0),
+    supabase.from('activity_logs').delete().neq('id', 0)
+  ]);
 
-  // Mark current round as completed if scoring
-  db.prepare('UPDATE rounds SET status = "COMPLETED", completed_at = CURRENT_TIMESTAMP WHERE event_id = ? AND status = "ACTIVE"').run(event.id);
-
-  db.prepare(`
-    UPDATE events
-    SET status = 'EVENT_ENDED', ended_at = CURRENT_TIMESTAMP
-    WHERE id = ?
-  `).run(event.id);
-
-  db.prepare('INSERT INTO activity_logs (event_id, action, details) VALUES (?, ?, ?)').run(
-    event.id, 'EVENT_ENDED', 'Admin permanently ended the competition'
-  );
-
-  // Fetch final leaderboard
-  const finalLeaderboard = getLeaderboardData(event.id);
-
-  broadcastEvent('EVENT_ENDED', { finalLeaderboard, winner: finalLeaderboard[0] || null });
-  return res.json({ message: 'Event ended successfully', status: 'EVENT_ENDED', winner: finalLeaderboard[0] || null });
-}
-
-export function resetEvent(req: Request, res: Response) {
-  const event = getActiveEvent();
-  if (!event) return res.status(404).json({ error: 'Event not found' });
-
-  // Delete assignments, scores, rounds
-  db.prepare('DELETE FROM scores WHERE event_id = ?').run(event.id);
-  db.prepare('DELETE FROM assignments WHERE event_id = ?').run(event.id);
-  db.prepare('DELETE FROM rounds WHERE event_id = ?').run(event.id);
-
-  db.prepare(`
-    UPDATE events
-    SET status = 'READY', started_at = NULL, ended_at = NULL
-    WHERE id = ?
-  `).run(event.id);
-
-  db.prepare('INSERT INTO activity_logs (event_id, action, details) VALUES (?, ?, ?)').run(
-    event.id, 'EVENT_RESET', 'Admin reset event test data'
-  );
+  await supabase
+    .from('events')
+    .update({ status: 'READY', started_at: null, ended_at: null })
+    .eq('id', event.id);
 
   broadcastEvent('EVENT_RESET', {});
-  return res.json({ message: 'Event test data reset successfully.' });
+  return res.json({ message: 'Event successfully reset. All test data cleared from Supabase.' });
 }
 
-export function updateEventSettings(req: Request, res: Response) {
-  const event = getActiveEvent();
-  if (!event) return res.status(404).json({ error: 'Event not found' });
+export async function updateEventSettings(req: Request, res: Response) {
+  const event = await getActiveEvent();
+  if (!event) return res.status(404).json({ error: 'Event not found in Supabase.' });
 
-  const { eventName, description, rules, minGameAssignments, minScore, maxScore } = req.body;
+  const { eventName, minGameAssignments, minScore, maxScore } = req.body;
 
-  db.prepare(`
-    UPDATE events
-    SET event_name = COALESCE(?, event_name),
-        description = COALESCE(?, description),
-        rules = COALESCE(?, rules),
-        min_game_assignments = COALESCE(?, min_game_assignments),
-        min_score = COALESCE(?, min_score),
-        max_score = COALESCE(?, max_score)
-    WHERE id = ?
-  `).run(eventName, description, rules, minGameAssignments, minScore, maxScore, event.id);
+  await supabase
+    .from('events')
+    .update({
+      event_name: eventName ? eventName.trim() : event.event_name,
+      min_game_assignments: minGameAssignments ?? event.min_game_assignments,
+      min_score: minScore ?? event.min_score,
+      max_score: maxScore ?? event.max_score
+    })
+    .eq('id', event.id);
 
-  broadcastEvent('EVENT_UPDATED', { settings: req.body });
-  return res.json({ message: 'Settings updated successfully' });
+  broadcastEvent('EVENT_UPDATED', {});
+  return res.json({ message: 'Settings updated in Supabase successfully.' });
 }
 
 // ----------------------------------------------------
-// TEAM CONTROLLER
+// TEAM CONTROLLER (Supabase Teams Table)
 // ----------------------------------------------------
-export function getTeams(req: Request, res: Response) {
-  const event = getActiveEvent();
-  if (!event) return res.status(404).json({ error: 'Event not found' });
+export async function getTeams(req: Request, res: Response) {
+  const [{ data: teams }, { data: scores }] = await Promise.all([
+    supabase.from('teams').select('*').order('id', { ascending: true }),
+    supabase.from('scores').select('team_id, points, round_id')
+  ]);
 
-  const teams = db.prepare(`
-    SELECT 
-      t.id, 
-      t.team_name, 
-      t.created_at,
-      COALESCE(SUM(s.points), 0) as totalScore,
-      COUNT(DISTINCT s.round_id) as roundsPlayed
-    FROM teams t
-    LEFT JOIN scores s ON t.id = s.team_id AND s.event_id = ?
-    WHERE t.event_id = ?
-    GROUP BY t.id
-    ORDER BY totalScore DESC, t.team_name ASC
-  `).all(event.id, event.id);
+  const totalMap = new Map<number, { total: number; rounds: Set<number> }>();
+  if (scores) {
+    for (const s of (scores as any[])) {
+      if (!totalMap.has(s.team_id)) {
+        totalMap.set(s.team_id, { total: 0, rounds: new Set() });
+      }
+      const entry = totalMap.get(s.team_id)!;
+      entry.total += s.points;
+      if (s.round_id) entry.rounds.add(s.round_id);
+    }
+  }
 
-  return res.json(teams);
+  const result = ((teams as any[]) || []).map((t: any) => {
+    const stats = totalMap.get(t.id);
+    return {
+      ...t,
+      totalScore: stats ? stats.total : 0,
+      roundsPlayed: stats ? stats.rounds.size : 0
+    };
+  });
+
+  return res.json(result);
 }
 
-export function createTeam(req: Request, res: Response) {
-  const event = getActiveEvent();
-  if (!event) return res.status(404).json({ error: 'Event not found' });
-
+export async function createTeam(req: Request, res: Response) {
   const { teamName } = req.body;
   if (!teamName || !teamName.trim()) {
     return res.status(400).json({ error: 'Team name is required.' });
   }
 
-  const info = db.prepare('INSERT INTO teams (event_id, team_name) VALUES (?, ?)').run(event.id, teamName.trim());
-  
+  const colors = ['#4285F4', '#EA4335', '#FBBC04', '#34A853'];
+  const randomColor = colors[Math.floor(Math.random() * colors.length)];
+
+  const { data: team, error } = await supabase
+    .from('teams')
+    .insert({
+      team_name: teamName.trim(),
+      color: randomColor
+    })
+    .select()
+    .single();
+
+  if (error) {
+    return res.status(400).json({ error: error.message || 'Failed to create team in Supabase.' });
+  }
+
   broadcastEvent('TEAMS_UPDATED', {});
-  return res.json({ id: Number(info.lastInsertRowid), team_name: teamName.trim(), totalScore: 0, roundsPlayed: 0 });
+  return res.json({ ...(team as any), totalScore: 0, roundsPlayed: 0 });
 }
 
-export function updateTeam(req: Request, res: Response) {
+export async function updateTeam(req: Request, res: Response) {
   const { id } = req.params;
   const { teamName } = req.body;
   if (!teamName || !teamName.trim()) {
     return res.status(400).json({ error: 'Team name is required.' });
   }
 
-  db.prepare('UPDATE teams SET team_name = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(teamName.trim(), id);
+  const { error } = await supabase
+    .from('teams')
+    .update({ team_name: teamName.trim() })
+    .eq('id', id);
+
+  if (error) return res.status(400).json({ error: error.message });
+
   broadcastEvent('TEAMS_UPDATED', {});
-  return res.json({ message: 'Team updated successfully' });
+  return res.json({ message: 'Team updated successfully in Supabase.' });
 }
 
-export function deleteTeam(req: Request, res: Response) {
+export async function deleteTeam(req: Request, res: Response) {
   const { id } = req.params;
-  db.prepare('DELETE FROM teams WHERE id = ?').run(id);
+  const { error } = await supabase.from('teams').delete().eq('id', id);
+  if (error) return res.status(400).json({ error: error.message });
+
   broadcastEvent('TEAMS_UPDATED', {});
-  return res.json({ message: 'Team deleted successfully' });
+  return res.json({ message: 'Team deleted successfully from Supabase.' });
 }
 
-export function getTeamHistory(req: Request, res: Response) {
+export async function getTeamHistory(req: Request, res: Response) {
   const { id } = req.params;
-  const team = db.prepare('SELECT * FROM teams WHERE id = ?').get(id) as any;
-  if (!team) return res.status(404).json({ error: 'Team not found' });
+  const { data: team } = await supabase.from('teams').select('*').eq('id', id).maybeSingle();
+  if (!team) return res.status(404).json({ error: 'Team not found in Supabase.' });
 
-  const history = db.prepare(`
-    SELECT 
-      r.round_number as roundNumber,
-      g.game_name as gameName,
-      g.icon as gameIcon,
-      g.color as gameColor,
-      COALESCE(s.points, 0) as points,
-      a.assigned_at as assignedAt
-    FROM rounds r
-    LEFT JOIN assignments a ON r.id = a.round_id AND a.team_id = ?
-    LEFT JOIN games g ON a.game_id = g.id
-    LEFT JOIN scores s ON r.id = s.round_id AND s.team_id = ?
-    WHERE r.event_id = ?
-    ORDER BY r.round_number ASC
-  `).all(id, id, team.event_id);
+  const [{ data: rounds }, { data: assignments }, { data: games }, { data: scores }] = await Promise.all([
+    supabase.from('rounds').select('*').order('round_number', { ascending: true }),
+    supabase.from('assignments').select('*').eq('team_id', id),
+    supabase.from('games').select('*'),
+    supabase.from('scores').select('*').eq('team_id', id)
+  ]);
 
-  const total = db.prepare('SELECT COALESCE(SUM(points), 0) as totalScore FROM scores WHERE team_id = ?').get(id) as any;
+  const gamesMap = new Map(((games as any[]) || []).map((g: any) => [g.id, g]));
+  const assignMap = new Map(((assignments as any[]) || []).map((a: any) => [a.round_id, a]));
+  const scoreMap = new Map(((scores as any[]) || []).map((s: any) => [s.round_id, s]));
+
+  let totalScore = 0;
+  const history = ((rounds as any[]) || []).map((r: any) => {
+    const a = assignMap.get(r.id);
+    const s = scoreMap.get(r.id);
+    const g = a ? gamesMap.get(a.game_id) : null;
+    const pts = s ? s.points : 0;
+    totalScore += pts;
+
+    return {
+      roundNumber: r.round_number,
+      gameName: g ? g.game_name : null,
+      gameIcon: g ? g.icon : null,
+      gameColor: g ? g.color : null,
+      points: pts,
+      assignedAt: a ? a.assigned_at : null
+    };
+  });
 
   return res.json({
     team,
-    totalScore: total ? total.totalScore : 0,
+    totalScore,
     history
   });
 }
 
 // ----------------------------------------------------
-// GAME CONTROLLER
+// GAME CONTROLLER (Supabase Games Table - Max 4 Games)
 // ----------------------------------------------------
-export function getGames(req: Request, res: Response) {
-  const event = getActiveEvent();
-  if (!event) return res.status(404).json({ error: 'Event not found' });
+export async function getGames(req: Request, res: Response) {
+  const { data: games, error } = await supabase
+    .from('games')
+    .select('*')
+    .order('id', { ascending: true });
 
-  const games = db.prepare('SELECT * FROM games WHERE event_id = ? ORDER BY id ASC').all(event.id);
-  return res.json(games);
+  if (error) return res.status(500).json({ error: error.message });
+  return res.json(games || []);
 }
 
-export function updateGame(req: Request, res: Response) {
-  const { id } = req.params;
+export async function createGame(req: Request, res: Response) {
   const { gameName, icon, color } = req.body;
   if (!gameName || !gameName.trim()) {
     return res.status(400).json({ error: 'Game name is required.' });
   }
 
-  db.prepare(`
-    UPDATE games
-    SET game_name = ?, icon = COALESCE(?, icon), color = COALESCE(?, color), updated_at = CURRENT_TIMESTAMP
-    WHERE id = ?
-  `).run(gameName.trim(), icon, color, id);
+  // Enforce Max 4 Games Limit
+  const { count } = await supabase.from('games').select('*', { count: 'exact', head: true }).eq('is_active', 1);
+  if (count && count >= 4) {
+    return res.status(400).json({ error: 'Maximum 4 games allowed on the wheel. Please remove or deactivate a game first.' });
+  }
+
+  const defaultColors = ['#4285F4', '#EA4335', '#FBBC04', '#34A853'];
+  const gameColor = color || defaultColors[(count || 0) % defaultColors.length];
+
+  const { data: newGame, error } = await supabase
+    .from('games')
+    .insert({
+      game_name: gameName.trim(),
+      icon: icon || 'gamepad',
+      color: gameColor,
+      is_active: 1
+    })
+    .select()
+    .single();
+
+  if (error) return res.status(400).json({ error: error.message });
 
   broadcastEvent('GAMES_UPDATED', {});
-  return res.json({ message: 'Game updated successfully' });
+  return res.json({ message: 'Game added successfully.', game: newGame });
+}
+
+export async function updateGame(req: Request, res: Response) {
+  const { id } = req.params;
+  const { gameName, icon, color, isActive } = req.body;
+
+  const updateData: any = {};
+  if (gameName && gameName.trim()) updateData.game_name = gameName.trim();
+  if (icon) updateData.icon = icon;
+  if (color) updateData.color = color;
+  if (isActive !== undefined) {
+    if (isActive === 0 || isActive === false) {
+      const { count } = await supabase.from('games').select('*', { count: 'exact', head: true }).eq('is_active', 1);
+      if (count && count <= 2) {
+        return res.status(400).json({ error: 'At least 2 active games are required for the competition wheel.' });
+      }
+      updateData.is_active = 0;
+    } else {
+      const { count } = await supabase.from('games').select('*', { count: 'exact', head: true }).eq('is_active', 1);
+      if (count && count >= 4) {
+        return res.status(400).json({ error: 'Maximum 4 active games allowed.' });
+      }
+      updateData.is_active = 1;
+    }
+  }
+
+  const { error } = await supabase.from('games').update(updateData).eq('id', id);
+  if (error) return res.status(400).json({ error: error.message });
+
+  broadcastEvent('GAMES_UPDATED', {});
+  return res.json({ message: 'Game updated successfully in Supabase.' });
+}
+
+export async function deleteGame(req: Request, res: Response) {
+  const { id } = req.params;
+
+  const { count } = await supabase.from('games').select('*', { count: 'exact', head: true }).eq('is_active', 1);
+  if (count && count <= 2) {
+    return res.status(400).json({ error: 'Cannot reduce games below 2. At least 2 active games are required for the wheel.' });
+  }
+
+  const { error } = await supabase.from('games').delete().eq('id', id);
+  if (error) {
+    // If foreign key exists from assignments, deactivate instead
+    await supabase.from('games').update({ is_active: 0 }).eq('id', id);
+  }
+
+  broadcastEvent('GAMES_UPDATED', {});
+  return res.json({ message: 'Game deleted/deactivated successfully.' });
 }
 
 // ----------------------------------------------------
-// ROUND CONTROLLER
+// ROUND CONTROLLER (Supabase Rounds Table)
 // ----------------------------------------------------
-export function getRounds(req: Request, res: Response) {
-  const event = getActiveEvent();
-  if (!event) return res.status(404).json({ error: 'Event not found' });
+export async function getRounds(req: Request, res: Response) {
+  const { data: rounds, error } = await supabase
+    .from('rounds')
+    .select('*')
+    .order('round_number', { ascending: true });
 
-  const rounds = db.prepare('SELECT * FROM rounds WHERE event_id = ? ORDER BY round_number ASC').all(event.id);
-  return res.json(rounds);
+  if (error) return res.status(500).json({ error: error.message });
+  return res.json(rounds || []);
 }
 
-export function getCurrentRound(req: Request, res: Response) {
-  const event = getActiveEvent();
-  if (!event) return res.status(404).json({ error: 'Event not found' });
+export async function getCurrentRound(req: Request, res: Response) {
+  const event = await getActiveEvent();
+  if (!event) return res.status(404).json({ error: 'Event not found in Supabase.' });
 
-  const activeRound = db.prepare('SELECT * FROM rounds WHERE event_id = ? AND status = "ACTIVE" ORDER BY round_number DESC LIMIT 1').get(event.id) as any;
-  const allTeams = db.prepare('SELECT id, team_name FROM teams WHERE event_id = ? ORDER BY id ASC').all(event.id) as any[];
+  const [{ data: activeRound }, { data: allTeams }, { data: allGames }] = await Promise.all([
+    supabase.from('rounds').select('*').eq('event_id', event.id).eq('status', 'ACTIVE').order('round_number', { ascending: false }).limit(1).maybeSingle(),
+    supabase.from('teams').select('id, team_name').order('id', { ascending: true }),
+    supabase.from('games').select('*')
+  ]);
 
   if (!activeRound) {
     return res.json({
       activeRound: null,
       eventStatus: event.status,
-      allTeams,
+      allTeams: allTeams || [],
       assignments: [],
       scores: []
     });
   }
 
-  const assignments = db.prepare(`
-    SELECT a.id, a.team_id, a.game_id, t.team_name, g.game_name, g.icon, g.color
-    FROM assignments a
-    JOIN teams t ON a.team_id = t.id
-    JOIN games g ON a.game_id = g.id
-    WHERE a.round_id = ?
-  `).all(activeRound.id) as any[];
+  const activeRoundData = activeRound as any;
+  const [{ data: assignments }, { data: scores }] = await Promise.all([
+    supabase.from('assignments').select('*').eq('round_id', activeRoundData.id),
+    supabase.from('scores').select('*').eq('round_id', activeRoundData.id)
+  ]);
 
-  const scores = db.prepare(`
-    SELECT s.id, s.team_id, s.points, t.team_name
-    FROM scores s
-    JOIN teams t ON s.team_id = t.id
-    WHERE s.round_id = ?
-  `).all(activeRound.id) as any[];
+  const teamsMap = new Map(((allTeams as any[]) || []).map((t: any) => [t.id, t]));
+  const gamesMap = new Map(((allGames as any[]) || []).map((g: any) => [g.id, g]));
+
+  const detailedAssignments = ((assignments as any[]) || []).map((a: any) => {
+    const t = teamsMap.get(a.team_id);
+    const g = gamesMap.get(a.game_id);
+    return {
+      ...a,
+      team_name: t ? t.team_name : 'Team',
+      game_name: g ? g.game_name : 'Game',
+      icon: g ? g.icon : 'gamepad',
+      color: g ? g.color : '#4285F4'
+    };
+  });
+
+  const detailedScores = ((scores as any[]) || []).map((s: any) => {
+    const t = teamsMap.get(s.team_id);
+    return {
+      ...s,
+      team_name: t ? t.team_name : 'Team'
+    };
+  });
 
   return res.json({
     activeRound,
     eventStatus: event.status,
-    allTeams,
-    assignments,
-    scores
+    allTeams: allTeams || [],
+    assignments: detailedAssignments,
+    scores: detailedScores
   });
 }
 
-export function startNewRound(req: Request, res: Response) {
-  const event = getActiveEvent();
-  if (!event) return res.status(404).json({ error: 'Event not found' });
+export async function startNewRound(req: Request, res: Response) {
+  const event = await getActiveEvent();
+  if (!event) return res.status(404).json({ error: 'Event not found in Supabase.' });
 
   if (event.status === 'EVENT_ENDED') {
-    return res.status(400).json({ error: 'Cannot create a new round after the event has ended.' });
+    return res.status(400).json({ error: 'Cannot create round after event has ended.' });
   }
 
-  // Find max round number
-  const maxRound = db.prepare('SELECT MAX(round_number) as maxNum FROM rounds WHERE event_id = ?').get(event.id) as any;
-  const newRoundNumber = (maxRound && maxRound.maxNum !== null) ? maxRound.maxNum + 1 : 1;
+  // Get max round number
+  const { data: maxRound } = await supabase
+    .from('rounds')
+    .select('round_number')
+    .eq('event_id', event.id)
+    .order('round_number', { ascending: false })
+    .limit(1)
+    .maybeSingle();
 
-  // Mark old rounds completed
-  db.prepare('UPDATE rounds SET status = "COMPLETED", completed_at = CURRENT_TIMESTAMP WHERE event_id = ? AND status = "ACTIVE"').run(event.id);
+  const maxRoundData = maxRound as any;
+  const newRoundNumber = maxRoundData ? maxRoundData.round_number + 1 : 1;
 
-  // Insert new round
-  const info = db.prepare(`
-    INSERT INTO rounds (event_id, round_number, status)
-    VALUES (?, ?, 'ACTIVE')
-  `).run(event.id, newRoundNumber);
+  // Complete previous active rounds
+  await supabase
+    .from('rounds')
+    .update({ status: 'COMPLETED', completed_at: new Date().toISOString() })
+    .eq('event_id', event.id)
+    .eq('status', 'ACTIVE');
 
-  // Update event status if READY/LIVE
-  db.prepare('UPDATE events SET status = "ROUND_ACTIVE" WHERE id = ?').run(event.id);
+  // Insert new active round in Supabase
+  const { data: newRound, error: insErr } = await supabase
+    .from('rounds')
+    .insert({
+      event_id: event.id,
+      round_number: newRoundNumber,
+      status: 'ACTIVE'
+    })
+    .select()
+    .single();
 
-  db.prepare('INSERT INTO activity_logs (event_id, action, details) VALUES (?, ?, ?)').run(
-    event.id, 'ROUND_STARTED', `Admin started Round ${newRoundNumber}`
-  );
+  if (insErr) {
+    return res.status(500).json({ error: `Failed to start round: ${insErr.message}` });
+  }
 
-  const newRound = { id: Number(info.lastInsertRowid), round_number: newRoundNumber, status: 'ACTIVE' };
+  await supabase.from('events').update({ status: 'ROUND_ACTIVE' }).eq('id', event.id);
+
+  await supabase.from('activity_logs').insert({
+    event_id: event.id,
+    action: 'ROUND_STARTED',
+    details: `Admin started Round ${newRoundNumber}`
+  });
 
   broadcastEvent('ROUND_STARTED', { roundNumber: newRoundNumber, round: newRound });
   return res.json({ message: `Round ${newRoundNumber} started!`, round: newRound });
 }
 
 // ----------------------------------------------------
-// SPIN CONTROLLER
+// SPIN WHEEL CONTROLLER (Supabase Backed)
 // ----------------------------------------------------
-export function spinWheel(req: Request, res: Response) {
-  const event = getActiveEvent();
-  if (!event) return res.status(404).json({ error: 'Event not found' });
+export async function spinWheel(req: Request, res: Response) {
+  const event = await getActiveEvent();
+  if (!event) return res.status(404).json({ error: 'Event not found in Supabase.' });
 
   if (event.status === 'EVENT_ENDED') {
     return res.status(400).json({ error: 'Event has ended. Spinning is disabled.' });
@@ -381,20 +540,29 @@ export function spinWheel(req: Request, res: Response) {
     return res.status(400).json({ error: 'Team ID is required.' });
   }
 
-  const currentRound = db.prepare('SELECT * FROM rounds WHERE event_id = ? AND status = "ACTIVE" ORDER BY round_number DESC LIMIT 1').get(event.id) as any;
+  const { data: currentRound } = await supabase
+    .from('rounds')
+    .select('*')
+    .eq('event_id', event.id)
+    .eq('status', 'ACTIVE')
+    .order('round_number', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
   if (!currentRound) {
-    return res.status(400).json({ error: 'No active round found. Please start a round first in Round Control.' });
+    return res.status(400).json({ error: 'No active round found. Please start a round in Round Control.' });
   }
 
-  try {
-    const result = calculateFairSpin(event.id, currentRound.id, currentRound.round_number, Number(teamId));
+  const roundData = currentRound as any;
 
-    // If autoCommit is requested, save immediately
+  try {
+    const result = await calculateFairSpin(event.id, roundData.id, roundData.round_number, Number(teamId));
+
     if (autoCommit) {
-      commitGameAssignment(event.id, currentRound.id, Number(teamId), result.gameId);
+      await commitGameAssignment(event.id, roundData.id, Number(teamId), result.gameId);
       broadcastEvent('TEAM_SPUN', {
         teamId: Number(teamId),
-        roundNumber: currentRound.round_number,
+        roundNumber: roundData.round_number,
         gameName: result.gameName,
         gameColor: result.gameColor
       });
@@ -402,233 +570,261 @@ export function spinWheel(req: Request, res: Response) {
 
     return res.json(result);
   } catch (err: any) {
-    return res.status(400).json({ error: err.message || 'Spin failed.' });
+    return res.status(400).json({ error: err.message || 'Spin calculation failed.' });
   }
 }
 
-export function assignTeamGame(req: Request, res: Response) {
-  const event = getActiveEvent();
-  if (!event) return res.status(404).json({ error: 'Event not found' });
+export async function assignTeamGame(req: Request, res: Response) {
+  const event = await getActiveEvent();
+  if (!event) return res.status(404).json({ error: 'Event not found in Supabase.' });
 
   const { roundId, teamId, gameId } = req.body;
   if (!teamId || !gameId) {
     return res.status(400).json({ error: 'teamId and gameId are required.' });
   }
 
-  const currentRound = roundId
-    ? db.prepare('SELECT * FROM rounds WHERE id = ?').get(roundId) as any
-    : db.prepare('SELECT * FROM rounds WHERE event_id = ? AND status = "ACTIVE" ORDER BY round_number DESC LIMIT 1').get(event.id) as any;
-
-  if (!currentRound) {
-    return res.status(400).json({ error: 'Active round not found.' });
+  let currentRoundId = roundId;
+  if (!currentRoundId) {
+    const { data: activeRound } = await supabase
+      .from('rounds')
+      .select('id')
+      .eq('event_id', event.id)
+      .eq('status', 'ACTIVE')
+      .limit(1)
+      .maybeSingle();
+    if (!activeRound) return res.status(400).json({ error: 'Active round not found.' });
+    currentRoundId = (activeRound as any).id;
   }
 
   try {
-    const assignment = commitGameAssignment(event.id, currentRound.id, Number(teamId), Number(gameId));
+    const assignment = await commitGameAssignment(event.id, currentRoundId, Number(teamId), Number(gameId));
 
-    db.prepare('INSERT INTO activity_logs (event_id, action, details) VALUES (?, ?, ?)').run(
-      event.id, 'TEAM_ASSIGNED', `Team ${assignment.team_name} assigned ${assignment.game_name} for Round ${currentRound.round_number}`
-    );
+    await supabase.from('activity_logs').insert({
+      event_id: event.id,
+      action: 'TEAM_ASSIGNED',
+      details: `Team ${assignment.team_name} assigned ${assignment.game_name}`
+    });
 
     broadcastEvent('TEAM_SPUN', {
       teamId: Number(teamId),
-      roundNumber: currentRound.round_number,
       gameName: assignment.game_name,
       gameColor: assignment.color
     });
 
-    return res.json({ message: 'Assignment confirmed and saved to database.', assignment });
+    return res.json({ message: 'Assignment confirmed and saved in Supabase.', assignment });
   } catch (err: any) {
-    return res.status(400).json({ error: err.message || 'Failed to save assignment.' });
+    return res.status(400).json({ error: err.message || 'Failed to save assignment in Supabase.' });
   }
 }
 
 // ----------------------------------------------------
-// SCORE CONTROLLER
+// SCORE CONTROLLER (Supabase Scores Table)
 // ----------------------------------------------------
-export function saveScore(req: Request, res: Response) {
-  const event = getActiveEvent();
-  if (!event) return res.status(404).json({ error: 'Event not found' });
+export async function saveScore(req: Request, res: Response) {
+  const event = await getActiveEvent();
+  if (!event) return res.status(404).json({ error: 'Event not found in Supabase.' });
 
   const { roundId, teamId, points } = req.body;
-  if (roundId === undefined || teamId === undefined || points === undefined) {
+  if (!roundId || !teamId || points === undefined) {
     return res.status(400).json({ error: 'roundId, teamId, and points are required.' });
   }
 
-  const numericPoints = parseInt(points, 10);
-  if (isNaN(numericPoints)) {
-    return res.status(400).json({ error: 'Score must be a valid integer.' });
+  // Find assignment to get game_id
+  const { data: assignment } = await supabase
+    .from('assignments')
+    .select('game_id')
+    .eq('round_id', roundId)
+    .eq('team_id', teamId)
+    .maybeSingle();
+
+  const gameId = assignment ? (assignment as any).game_id : null;
+
+  // Check if score already exists for (round_id, team_id)
+  const { data: existing } = await supabase
+    .from('scores')
+    .select('id')
+    .eq('round_id', roundId)
+    .eq('team_id', teamId)
+    .maybeSingle();
+
+  if (existing) {
+    await supabase
+      .from('scores')
+      .update({ points: Number(points), game_id: gameId, scored_at: new Date().toISOString() })
+      .eq('id', (existing as any).id);
+  } else {
+    await supabase
+      .from('scores')
+      .insert({
+        event_id: event.id,
+        round_id: roundId,
+        team_id: teamId,
+        game_id: gameId,
+        points: Number(points)
+      });
   }
 
-  if (event.min_score !== null && numericPoints < event.min_score) {
-    return res.status(400).json({ error: `Score cannot be less than minimum allowed (${event.min_score}).` });
-  }
-
-  if (event.max_score !== null && numericPoints > event.max_score) {
-    return res.status(400).json({ error: `Score cannot exceed maximum allowed (${event.max_score}).` });
-  }
-
-  // Insert or Replace
-  db.prepare(`
-    INSERT INTO scores (event_id, round_id, team_id, points)
-    VALUES (?, ?, ?, ?)
-    ON CONFLICT(round_id, team_id) DO UPDATE SET points = excluded.points, updated_at = CURRENT_TIMESTAMP
-  `).run(event.id, roundId, teamId, numericPoints);
-
-  return res.json({ message: 'Score saved', teamId, points: numericPoints });
+  broadcastEvent('SCORE_SAVED', { roundId, teamId, points: Number(points) });
+  return res.json({ message: 'Score saved to Supabase.' });
 }
 
-export function submitRoundScores(req: Request, res: Response) {
-  const event = getActiveEvent();
-  if (!event) return res.status(404).json({ error: 'Event not found' });
+export async function getLeaderboardPreview(req: Request, res: Response) {
+  const event = await getActiveEvent();
+  if (!event) return res.status(404).json({ error: 'Event not found in Supabase.' });
 
-  const { roundId } = req.params;
-  const round = db.prepare('SELECT * FROM rounds WHERE id = ? AND event_id = ?').get(roundId, event.id) as any;
-  if (!round) {
-    return res.status(404).json({ error: 'Round not found' });
+  const { data: activeRound } = await supabase
+    .from('rounds')
+    .select('*')
+    .eq('event_id', event.id)
+    .eq('status', 'ACTIVE')
+    .limit(1)
+    .maybeSingle();
+
+  if (!activeRound) {
+    return res.status(400).json({ error: 'No active round found.' });
   }
 
-  // Ensure all teams have scores
-  const allTeams = db.prepare('SELECT id, team_name FROM teams WHERE event_id = ?').all(event.id) as any[];
-  const existingScores = db.prepare('SELECT team_id FROM scores WHERE round_id = ?').all(roundId) as any[];
-  const scoredTeamIds = new Set(existingScores.map(s => s.team_id));
+  const activeRoundData = activeRound as any;
 
-  const missingTeams = allTeams.filter(t => !scoredTeamIds.has(t.id));
-  if (missingTeams.length > 0) {
-    const missingNames = missingTeams.map(t => t.team_name).join(', ');
-    return res.status(400).json({ error: `Cannot submit round. Scores missing for: ${missingNames}` });
+  const [{ data: teams }, { data: allScores }] = await Promise.all([
+    supabase.from('teams').select('*'),
+    supabase.from('scores').select('*')
+  ]);
+
+  const prevScoresMap = new Map<number, number>();
+  const roundScoresMap = new Map<number, number>();
+
+  if (allScores) {
+    for (const s of (allScores as any[])) {
+      if (s.round_id === activeRoundData.id) {
+        roundScoresMap.set(s.team_id, s.points);
+      } else {
+        prevScoresMap.set(s.team_id, (prevScoresMap.get(s.team_id) || 0) + s.points);
+      }
+    }
   }
 
-  // Mark round completed
-  db.prepare('UPDATE rounds SET status = "COMPLETED", completed_at = CURRENT_TIMESTAMP WHERE id = ?').run(roundId);
-  db.prepare('UPDATE events SET status = "ROUND_COMPLETED" WHERE id = ?').run(event.id);
+  // Rank before current round
+  const prevRankList = ((teams as any[]) || []).map((t: any) => ({
+    teamId: t.id,
+    teamName: t.team_name,
+    prevTotal: prevScoresMap.get(t.id) || 0
+  })).sort((a: any, b: any) => b.prevTotal - a.prevTotal);
 
-  db.prepare('INSERT INTO activity_logs (event_id, action, details) VALUES (?, ?, ?)').run(
-    event.id, 'ROUND_SUBMITTED', `Admin submitted scores for Round ${round.round_number}`
-  );
-
-  const updatedLeaderboard = getLeaderboardData(event.id);
-
-  broadcastEvent('ROUND_SUBMITTED', {
-    roundNumber: round.round_number,
-    leaderboard: updatedLeaderboard,
-    newLeader: updatedLeaderboard[0] || null
+  const prevRankMap = new Map<number, number>();
+  prevRankList.forEach((item: any, idx: number) => {
+    prevRankMap.set(item.teamId, idx + 1);
   });
 
-  return res.json({
-    message: `Round ${round.round_number} scores submitted!`,
-    leaderboard: updatedLeaderboard
-  });
-}
-
-// ----------------------------------------------------
-// LEADERBOARD CONTROLLER
-// ----------------------------------------------------
-export function getLeaderboardData(eventId: number) {
-  const rows = db.prepare(`
-    SELECT 
-      t.id as teamId,
-      t.team_name as teamName,
-      COALESCE(SUM(s.points), 0) as totalScore,
-      COUNT(DISTINCT s.round_id) as roundsPlayed
-    FROM teams t
-    LEFT JOIN scores s ON t.id = s.team_id AND s.event_id = ?
-    WHERE t.event_id = ?
-    GROUP BY t.id
-    ORDER BY totalScore DESC, t.team_name ASC
-  `).all(eventId, eventId) as any[];
-
-  // Attach per-round breakdown for each team
-  for (const row of rows) {
-    const roundBreakdown = db.prepare(`
-      SELECT 
-        r.round_number as roundNumber,
-        g.game_name as gameName,
-        g.icon as gameIcon,
-        g.color as gameColor,
-        COALESCE(s.points, 0) as points
-      FROM rounds r
-      LEFT JOIN assignments a ON r.id = a.round_id AND a.team_id = ?
-      LEFT JOIN games g ON a.game_id = g.id
-      LEFT JOIN scores s ON r.id = s.round_id AND s.team_id = ?
-      WHERE r.event_id = ?
-      ORDER BY r.round_number ASC
-    `).all(row.teamId, row.teamId, eventId);
-
-    row.rounds = roundBreakdown;
-  }
-
-  return rows;
-}
-
-export function getLeaderboard(req: Request, res: Response) {
-  const event = getActiveEvent();
-  if (!event) return res.status(404).json({ error: 'Event not found' });
-
-  const leaderboard = getLeaderboardData(event.id);
-  return res.json({ event, leaderboard });
-}
-
-export function getLeaderboardPreview(req: Request, res: Response) {
-  const event = getActiveEvent();
-  if (!event) return res.status(404).json({ error: 'Event not found' });
-
-  const currentRound = db.prepare('SELECT * FROM rounds WHERE event_id = ? AND status = "ACTIVE" ORDER BY round_number DESC LIMIT 1').get(event.id) as any;
-  if (!currentRound) {
-    return res.status(400).json({ error: 'No active round to preview.' });
-  }
-
-  // Calculate current baseline scores (excluding active round)
-  const baseline = db.prepare(`
-    SELECT 
-      t.id as teamId,
-      t.team_name as teamName,
-      COALESCE(SUM(s.points), 0) as currentTotal
-    FROM teams t
-    LEFT JOIN scores s ON t.id = s.team_id AND s.event_id = ? AND s.round_id != ?
-    WHERE t.event_id = ?
-    GROUP BY t.id
-    ORDER BY currentTotal DESC, t.team_name ASC
-  `).all(event.id, currentRound.id, event.id) as any[];
-
-  const currentRankMap = new Map<number, number>();
-  baseline.forEach((team, index) => {
-    currentRankMap.set(team.teamId, index + 1);
-  });
-
-  // Calculate new totals including active round scores
-  const newTotals = db.prepare(`
-    SELECT 
-      t.id as teamId,
-      t.team_name as teamName,
-      COALESCE(SUM(s.points), 0) as newTotal,
-      (SELECT points FROM scores WHERE round_id = ? AND team_id = t.id) as currentRoundPoints
-    FROM teams t
-    LEFT JOIN scores s ON t.id = s.team_id AND s.event_id = ?
-    WHERE t.event_id = ?
-    GROUP BY t.id
-    ORDER BY newTotal DESC, t.team_name ASC
-  `).all(currentRound.id, event.id, event.id) as any[];
-
-  const preview = newTotals.map((team, index) => {
-    const newRank = index + 1;
-    const currentRank = currentRankMap.get(team.teamId) || newRank;
-    const rankDelta = currentRank - newRank; // positive = moved up, negative = moved down
-
+  // Rank with new round points
+  const preview = ((teams as any[]) || []).map((t: any) => {
+    const prev = prevScoresMap.get(t.id) || 0;
+    const rPts = roundScoresMap.get(t.id) || 0;
+    const newTotal = prev + rPts;
     return {
-      teamId: team.teamId,
-      teamName: team.teamName,
-      currentRank,
+      teamId: t.id,
+      teamName: t.team_name,
+      currentRank: prevRankMap.get(t.id) || 1,
+      currentTotal: prev,
+      currentRoundPoints: rPts,
+      newTotal
+    };
+  }).sort((a: any, b: any) => b.newTotal - a.newTotal).map((item: any, idx: number) => {
+    const newRank = idx + 1;
+    return {
+      ...item,
       newRank,
-      rankDelta,
-      currentTotal: team.newTotal - (team.currentRoundPoints || 0),
-      currentRoundPoints: team.currentRoundPoints || 0,
-      newTotal: team.newTotal
+      rankDelta: item.currentRank - newRank
     };
   });
 
   return res.json({
-    roundNumber: currentRound.round_number,
+    roundNumber: activeRoundData.round_number,
     preview
+  });
+}
+
+export async function submitRoundScores(req: Request, res: Response) {
+  const { id } = req.params;
+  const event = await getActiveEvent();
+  if (!event) return res.status(404).json({ error: 'Event not found in Supabase.' });
+
+  await supabase
+    .from('rounds')
+    .update({ status: 'COMPLETED', completed_at: new Date().toISOString() })
+    .eq('id', id);
+
+  await supabase.from('events').update({ status: 'SCORING' }).eq('id', event.id);
+
+  // Compute updated leaderboard
+  const lbData = await fetchLeaderboardData(event.id);
+
+  broadcastEvent('ROUND_SUBMITTED', { roundId: Number(id), leaderboard: lbData });
+  return res.json({ message: 'Scores submitted and published to live leaderboard!', leaderboard: lbData });
+}
+
+// ----------------------------------------------------
+// LEADERBOARD CONTROLLER (Supabase Driven)
+// ----------------------------------------------------
+async function fetchLeaderboardData(eventId: number) {
+  const [{ data: teams }, { data: scores }, { data: games }, { data: rounds }] = await Promise.all([
+    supabase.from('teams').select('*'),
+    supabase.from('scores').select('*'),
+    supabase.from('games').select('*'),
+    supabase.from('rounds').select('*').order('round_number', { ascending: true })
+  ]);
+
+  const gamesMap = new Map(((games as any[]) || []).map((g: any) => [g.id, g]));
+  const roundsMap = new Map(((rounds as any[]) || []).map((r: any) => [r.id, r]));
+
+  const teamMap = new Map<number, { total: number; rounds: any[] }>();
+  if (teams) {
+    for (const t of (teams as any[])) {
+      teamMap.set(t.id, { total: 0, rounds: [] });
+    }
+  }
+
+  if (scores) {
+    for (const s of (scores as any[])) {
+      if (!teamMap.has(s.team_id)) continue;
+      const entry = teamMap.get(s.team_id)!;
+      entry.total += s.points;
+
+      const r = roundsMap.get(s.round_id);
+      const g = s.game_id ? gamesMap.get(s.game_id) : null;
+      entry.rounds.push({
+        roundNumber: r ? (r as any).round_number : 1,
+        gameName: g ? (g as any).game_name : 'Challenge',
+        points: s.points
+      });
+    }
+  }
+
+  const sorted = ((teams as any[]) || []).map((t: any) => {
+    const data = teamMap.get(t.id) || { total: 0, rounds: [] };
+    return {
+      teamId: t.id,
+      teamName: t.team_name,
+      color: t.color,
+      totalScore: data.total,
+      roundsPlayed: data.rounds.length,
+      rounds: data.rounds.sort((a: any, b: any) => a.roundNumber - b.roundNumber)
+    };
+  }).sort((a: any, b: any) => b.totalScore - a.totalScore);
+
+  return sorted.map((item: any, idx: number) => ({
+    ...item,
+    rank: idx + 1
+  }));
+}
+
+export async function getLeaderboard(req: Request, res: Response) {
+  const event = await getActiveEvent();
+  if (!event) return res.status(404).json({ error: 'Event not found in Supabase.' });
+
+  const leaderboard = await fetchLeaderboardData(event.id);
+  return res.json({
+    event,
+    leaderboard
   });
 }

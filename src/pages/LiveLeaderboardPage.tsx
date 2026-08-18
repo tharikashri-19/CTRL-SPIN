@@ -5,7 +5,7 @@ import { WinnerCeremony } from '../components/leaderboard/WinnerCeremony';
 import { api } from '../services/api';
 import { getSocket } from '../services/socket';
 import { LeaderboardEntry } from '../types';
-import { Trophy, Sparkles, Activity, RefreshCw } from 'lucide-react';
+import { Trophy, Sparkles, Activity, RefreshCw, Flame, BarChart3 } from 'lucide-react';
 import { soundFx } from '../services/sound';
 
 export const LiveLeaderboardPage: React.FC = () => {
@@ -73,7 +73,7 @@ export const LiveLeaderboardPage: React.FC = () => {
   }, []);
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#080c14] text-slate-100">
+    <div className="min-h-screen flex flex-col bg-transparent text-slate-900">
       <Navbar eventStatus={eventData?.status} />
 
       <main className="flex-1 max-w-5xl w-full mx-auto px-4 py-8 space-y-8">
@@ -84,19 +84,19 @@ export const LiveLeaderboardPage: React.FC = () => {
         ) : (
           <>
             {/* Header Title */}
-            <div className="text-center space-y-2">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-400 text-xs font-mono font-bold uppercase tracking-widest">
-                <Trophy className="w-3.5 h-3.5" /> LIVE EVENT STANDINGS
+            <div className="text-center space-y-3">
+              <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-xs font-mono font-bold uppercase tracking-widest shadow-sm">
+                <Trophy className="w-3.5 h-3.5 text-[#FBBC04]" /> LIVE STANDINGS & BAR RACE
               </div>
-              <h1 className="text-4xl sm:text-5xl font-black text-white">
-                LEADERBOARD
+              <h1 className="text-4xl sm:text-5xl md:text-6xl font-black text-slate-900 tracking-tight">
+                COMPETITION LEADERBOARD
               </h1>
-              <p className="text-slate-400 text-sm font-mono">
-                Real-time scores update automatically as rounds complete.
+              <p className="text-slate-500 text-sm sm:text-base font-sans max-w-md mx-auto">
+                Real-time Mentimeter-style animated leaderboard. Progress bars expand and ranks reorder dynamically as scores are entered.
               </p>
             </div>
 
-            {/* Leaderboard Table Component */}
+            {/* Leaderboard Table Component with Mentimeter Animations */}
             <LeaderboardTable
               entries={leaderboard}
               previousEntries={previousLeaderboard}

@@ -1,7 +1,10 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
+import dotenv from 'dotenv';
 
-export const JWT_SECRET = process.env.JWT_SECRET || 'ctrl-spin-super-secret-key-2026';
+dotenv.config();
+
+export const JWT_SECRET = process.env.JWT_SECRET || 'gdg_ctrl_spin_secret_key_2026';
 
 export interface AuthenticatedRequest extends Request {
   admin?: {

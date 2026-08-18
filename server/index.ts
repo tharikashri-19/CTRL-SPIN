@@ -6,7 +6,7 @@ import dotenv from 'dotenv';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
-import { initDatabase } from './db.js';
+import { initSupabaseDB } from './supabaseClient.js';
 import { initSocketIO } from './socket/socketHandler.js';
 import { requireAdmin } from './middleware/auth.js';
 import {
@@ -23,7 +23,9 @@ import {
   deleteTeam,
   getTeamHistory,
   getGames,
+  createGame,
   updateGame,
+  deleteGame,
   getRounds,
   getCurrentRound,
   startNewRound,
@@ -53,8 +55,8 @@ const io = new SocketIOServer(server, {
 app.use(cors());
 app.use(express.json());
 
-// Initialize DB & Sockets
-initDatabase();
+// Initialize Supabase DB & Sockets
+initSupabaseDB();
 initSocketIO(io);
 
 // ------------------- API ROUTES -------------------
@@ -86,7 +88,9 @@ app.post('/api/teams', requireAdmin, createTeam);
 app.put('/api/teams/:id', requireAdmin, updateTeam);
 app.delete('/api/teams/:id', requireAdmin, deleteTeam);
 
+app.post('/api/games', requireAdmin, createGame);
 app.put('/api/games/:id', requireAdmin, updateGame);
+app.delete('/api/games/:id', requireAdmin, deleteGame);
 
 app.post('/api/rounds/start', requireAdmin, startNewRound);
 

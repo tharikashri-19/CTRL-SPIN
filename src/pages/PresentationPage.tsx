@@ -1,9 +1,17 @@
 import React, { useState, useEffect } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { api } from '../services/api';
 import { getSocket } from '../services/socket';
 import { LeaderboardEntry } from '../types';
-import { Disc, Trophy, Crown, Sparkles, Activity } from 'lucide-react';
+import { Disc, Trophy, Crown, Sparkles, Activity, TrendingUp, TrendingDown, Minus } from 'lucide-react';
 import confetti from 'canvas-confetti';
+
+const GDG_BAR_GRADIENTS = [
+  'linear-gradient(90deg, rgba(66,133,244,0.2) 0%, rgba(66,133,244,0.4) 100%)',
+  'linear-gradient(90deg, rgba(234,67,53,0.2) 0%, rgba(234,67,53,0.4) 100%)',
+  'linear-gradient(90deg, rgba(251,188,4,0.25) 0%, rgba(251,188,4,0.45) 100%)',
+  'linear-gradient(90deg, rgba(52,168,83,0.2) 0%, rgba(52,168,83,0.4) 100%)',
+];
 
 export const PresentationPage: React.FC = () => {
   const [eventData, setEventData] = useState<any>(null);
@@ -30,7 +38,7 @@ export const PresentationPage: React.FC = () => {
     const socket = getSocket();
     socket.on('ROUND_SUBMITTED', (payload: any) => {
       fetchPresentationData();
-      confetti({ particleCount: 50, spread: 80, origin: { y: 0.5 } });
+      confetti({ particleCount: 80, spread: 90, origin: { y: 0.5 } });
     });
     socket.on('EVENT_ENDED', fetchPresentationData);
     socket.on('EVENT_RESET', fetchPresentationData);
@@ -45,101 +53,116 @@ export const PresentationPage: React.FC = () => {
   }, []);
 
   const winner = leaderboard[0];
+  const maxScore = Math.max(...leaderboard.map(e => e.totalScore), 100);
 
   return (
-    <div className="min-h-screen bg-[#050810] text-slate-100 p-8 flex flex-col justify-between select-none">
+    <div className="min-h-screen bg-transparent text-slate-900 p-6 sm:p-10 flex flex-col justify-between select-none">
       
       {/* Presentation Top Header */}
-      <header className="flex items-center justify-between border-b border-slate-800/80 pb-6">
+      <header className="flex items-center justify-between border-b border-slate-200 pb-5 max-w-6xl w-full mx-auto">
         <div className="flex items-center gap-4">
-          <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-cyan-500 via-purple-500 to-pink-500 p-[2px] shadow-[0_0_30px_rgba(0,240,255,0.6)]">
-            <div className="w-full h-full bg-[#050810] rounded-[14px] flex items-center justify-center">
-              <Disc className="w-8 h-8 text-cyan-400 animate-spin-slow" />
+          <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-[#4285F4] via-[#EA4335] to-[#FBBC04] p-[2px] shadow-sm">
+            <div className="w-full h-full bg-white rounded-[14px] flex items-center justify-center">
+              <Disc className="w-6 h-6 text-[#4285F4] animate-spin-slow" />
             </div>
           </div>
           <div>
-            <h1 className="text-4xl font-extrabold tracking-wider text-white">
-              CTRL<span className="text-cyan-400">+</span>SPIN
+            <h1 className="text-3xl font-black tracking-tight text-slate-900 font-sans">
+              GDG <span className="text-[#4285F4]">CTRL</span><span className="text-[#EA4335]">+</span><span className="text-[#FBBC04]">SPIN</span>
             </h1>
-            <span className="text-xs uppercase font-mono tracking-widest text-slate-400">
-              CHAMPIONSHIP PRESENTATION BOARD
+            <span className="text-xs uppercase font-mono tracking-widest text-slate-400 font-bold">
+              LIVE PRESENTATION BOARD
             </span>
           </div>
         </div>
 
         {/* Round Badge */}
         <div className="flex items-center gap-3">
-          <span className="px-6 py-2 rounded-2xl bg-cyan-500/10 border border-cyan-500/40 text-cyan-400 text-xl font-extrabold font-mono tracking-wider shadow-[0_0_20px_rgba(0,240,255,0.2)]">
+          <span className="px-5 py-2 rounded-2xl bg-white border border-slate-200 text-[#4285F4] text-lg font-black font-mono shadow-sm">
             ROUND {stats.currentRoundNumber}
           </span>
         </div>
       </header>
 
       {/* Main Display Body */}
-      <main className="flex-1 my-8 flex flex-col items-center justify-center">
+      <main className="flex-1 my-6 flex flex-col items-center justify-center max-w-5xl w-full mx-auto">
         {eventData?.status === 'EVENT_ENDED' && winner ? (
           /* Final Winner View for Projector */
-          <div className="text-center space-y-6 max-w-4xl">
-            <div className="inline-flex items-center gap-2 px-6 py-2 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-300 text-sm font-extrabold tracking-widest uppercase shadow-[0_0_30px_rgba(255,215,0,0.4)]">
+          <div className="text-center space-y-6 max-w-3xl">
+            <div className="inline-flex items-center gap-2 px-6 py-2 rounded-full bg-amber-50 border border-amber-300 text-amber-800 text-sm font-extrabold tracking-widest uppercase shadow-sm">
               🏆 ULTIMATE CHAMPION ANNOUNCEMENT 🏆
             </div>
-            <h2 className="text-6xl sm:text-8xl font-black text-white tracking-tight text-glow-gold">
+            <h2 className="text-6xl sm:text-8xl font-black text-slate-900 tracking-tight">
               {winner.teamName}
             </h2>
-            <div className="text-4xl font-black font-mono text-amber-300">
+            <div className="text-4xl font-black font-mono text-[#4285F4]">
               TOTAL SCORE: {winner.totalScore} POINTS
             </div>
           </div>
         ) : (
-          /* Live Leaderboard Display Cards */
-          <div className="w-full max-w-5xl space-y-4">
-            <div className="text-center mb-6">
-              <span className="text-xs font-mono uppercase tracking-widest text-slate-400 font-bold">
-                LIVE SCOREBOARD STANDINGS
-              </span>
+          /* Mentimeter Animated Bars on Presentation Board */
+          <div className="w-full space-y-3">
+            <div className="text-center mb-4">
+              <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-xs font-mono font-bold uppercase tracking-widest shadow-sm">
+                <Trophy className="w-3.5 h-3.5 text-[#FBBC04]" /> LIVE STANDINGS & BAR RACE
+              </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-3">
-              {leaderboard.slice(0, 5).map((team, idx) => (
-                <div
-                  key={team.teamId}
-                  className={`p-5 rounded-2xl border flex items-center justify-between transition-all ${
-                    idx === 0
-                      ? 'bg-gradient-to-r from-slate-900 via-amber-950/30 to-slate-900 border-amber-400/60 shadow-[0_0_30px_rgba(255,215,0,0.2)] scale-102'
-                      : 'glass-panel border-slate-800'
-                  }`}
-                >
-                  <div className="flex items-center gap-5">
-                    <span className={`w-12 h-12 rounded-xl flex items-center justify-center text-xl font-black font-mono ${
-                      idx === 0 ? 'bg-amber-400 text-slate-950' : 'bg-slate-800 text-slate-300'
-                    }`}>
-                      #{idx + 1}
-                    </span>
-                    <span className="text-2xl font-extrabold text-white">
-                      {team.teamName}
-                    </span>
-                  </div>
+            <div className="space-y-3">
+              <AnimatePresence>
+                {leaderboard.map((entry, index) => {
+                  const rank = index + 1;
+                  const barPercentage = Math.min(Math.max((entry.totalScore / maxScore) * 100, 6), 100);
+                  const gradientBg = GDG_BAR_GRADIENTS[index % GDG_BAR_GRADIENTS.length];
 
-                  <span className={`text-3xl font-black font-mono ${
-                    idx === 0 ? 'text-amber-300 text-glow-gold' : 'text-cyan-400 text-glow-cyan'
-                  }`}>
-                    {team.totalScore} PTS
-                  </span>
-                </div>
-              ))}
+                  return (
+                    <motion.div
+                      key={entry.teamId}
+                      layout
+                      initial={{ opacity: 0, y: 20 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0 }}
+                      transition={{
+                        layout: { type: 'spring', stiffness: 260, damping: 24 }
+                      }}
+                      className="relative rounded-3xl bg-white border-2 border-slate-200 shadow-sm overflow-hidden p-5 flex items-center justify-between"
+                    >
+                      {/* Animated Progress Bar Fill */}
+                      <motion.div
+                        className="absolute inset-y-0 left-0 pointer-events-none rounded-3xl"
+                        style={{ background: gradientBg }}
+                        initial={{ width: 0 }}
+                        animate={{ width: `${barPercentage}%` }}
+                        transition={{ type: 'spring', stiffness: 120, damping: 18, delay: index * 0.04 }}
+                      />
+
+                      <div className="relative z-10 flex items-center gap-4">
+                        <span className={`w-10 h-10 rounded-2xl flex items-center justify-center font-black text-lg ${
+                          rank === 1 ? 'bg-amber-100 text-amber-800 border border-amber-300' : 'bg-slate-100 text-slate-700'
+                        }`}>
+                          {rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : `#${rank}`}
+                        </span>
+                        <span className="font-black text-2xl text-slate-900 tracking-tight">
+                          {entry.teamName}
+                        </span>
+                      </div>
+
+                      <div className="relative z-10 flex items-center gap-2">
+                        <span className="text-3xl font-black font-mono text-[#4285F4]">
+                          {entry.totalScore}
+                        </span>
+                        <span className="text-xs font-mono uppercase text-slate-400 font-bold">
+                          PTS
+                        </span>
+                      </div>
+                    </motion.div>
+                  );
+                })}
+              </AnimatePresence>
             </div>
           </div>
         )}
       </main>
-
-      {/* Presentation Footer Ticker */}
-      <footer className="border-t border-slate-800/80 pt-4 flex items-center justify-between text-xs font-mono text-slate-400">
-        <div>CTRL+SPIN DISPLAY SYSTEM</div>
-        <div className="flex items-center gap-2">
-          <span className="w-2 h-2 rounded-full bg-cyan-400 animate-ping" />
-          REALTIME SOCKET SYNCED
-        </div>
-      </footer>
 
     </div>
   );
