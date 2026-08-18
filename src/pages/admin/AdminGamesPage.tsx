@@ -150,10 +150,10 @@ export const AdminGamesPage: React.FC = () => {
     <div className="min-h-screen flex flex-col bg-transparent text-slate-900">
       <Navbar />
 
-      <div className="flex-1 max-w-7xl w-full mx-auto flex">
+      <div className="flex-1 max-w-7xl w-full mx-auto flex flex-col lg:flex-row">
         <AdminSidebar />
 
-        <main className="flex-1 p-6 space-y-6">
+        <main className="flex-1 p-4 sm:p-6 space-y-6">
           
           {/* Header */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-200 pb-4 gap-4">

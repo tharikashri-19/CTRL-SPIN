@@ -1,17 +1,34 @@
 import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { Navbar } from '../../components/common/Navbar';
 import { AdminSidebar } from '../../components/admin/AdminSidebar';
 import { LeaderboardPreviewModal } from '../../components/admin/LeaderboardPreviewModal';
 import { api } from '../../services/api';
-import { Edit3, Check, Save, Eye, AlertCircle, Sparkles, Trophy } from 'lucide-react';
+import {
+  Edit3,
+  Check,
+  Save,
+  Eye,
+  AlertCircle,
+  Sparkles,
+  Trophy,
+  Lock,
+  ArrowRight,
+  Info,
+  CheckCircle2,
+  Disc
+} from 'lucide-react';
 
 export const AdminScoresPage: React.FC = () => {
   const [currentRoundData, setCurrentRoundData] = useState<any>(null);
-  const [scoresInput, setScoresInput] = useState<{ [teamId: number]: number }>({});
+  const [scoresInput, setScoresInput] = useState<{ [teamId: number]: string }>({});
+  const [lockedScores, setLockedScores] = useState<{ [teamId: number]: number }>({});
+  
   const [previewData, setPreviewData] = useState<any | null>(null);
   const [showPreviewModal, setShowPreviewModal] = useState(false);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [savingTeamId, setSavingTeamId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
 
   const fetchRoundScores = async () => {
@@ -20,13 +37,17 @@ export const AdminScoresPage: React.FC = () => {
       const data = await api.getCurrentRound();
       setCurrentRoundData(data);
 
-      const initialScores: { [teamId: number]: number } = {};
+      const existingScores: { [teamId: number]: number } = {};
+      const inputs: { [teamId: number]: string } = {};
+
       if (data.scores) {
         data.scores.forEach((s: any) => {
-          initialScores[s.team_id] = s.points;
+          existingScores[s.team_id] = s.points;
+          inputs[s.team_id] = String(s.points);
         });
       }
-      setScoresInput(initialScores);
+      setLockedScores(existingScores);
+      setScoresInput(inputs);
     } catch (e) {
       console.error('Failed to load score data:', e);
     } finally {
@@ -39,25 +60,52 @@ export const AdminScoresPage: React.FC = () => {
   }, []);
 
   const handleScoreChange = (teamId: number, val: string) => {
-    const num = parseInt(val, 10);
+    if (lockedScores[teamId] !== undefined) return;
     setScoresInput(prev => ({
       ...prev,
-      [teamId]: isNaN(num) ? 0 : num
+      [teamId]: val
     }));
   };
 
-  const handleSaveIndividualScore = async (teamId: number) => {
+  // Save mark for individual team (Validation: MUST be assigned on wheel first & locks permanently)
+  const handleSaveIndividualScore = async (teamId: number, hasAssignment: boolean) => {
     if (!currentRoundData?.activeRound) return;
-    const points = scoresInput[teamId] || 0;
+    
+    if (!hasAssignment) {
+      setErrorMsg('Cannot enter marks! This team has not been allocated a challenge on the wheel for this round yet. Please spin the wheel first.');
+      return;
+    }
+
+    if (lockedScores[teamId] !== undefined) {
+      setErrorMsg('Marks for this team are already locked and cannot be changed.');
+      return;
+    }
+
+    const valStr = scoresInput[teamId];
+    if (valStr === undefined || valStr.trim() === '') {
+      setErrorMsg('Please enter a valid point value (0 - 100).');
+      return;
+    }
+
+    const points = parseInt(valStr, 10);
+    if (isNaN(points) || points < 0 || points > 100) {
+      setErrorMsg('Points must be a number between 0 and 100.');
+      return;
+    }
 
     try {
+      setSavingTeamId(teamId);
       setErrorMsg(null);
+
       await api.saveScore(currentRoundData.activeRound.id, teamId, points);
-      setSuccessMsg('Score saved successfully.');
+
+      setSuccessMsg(`✅ Marks (${points} PTS) successfully entered and locked!`);
       setTimeout(() => setSuccessMsg(null), 3000);
       fetchRoundScores();
     } catch (err: any) {
       setErrorMsg(err.message || 'Failed to save score.');
+    } finally {
+      setSavingTeamId(null);
     }
   };
 
@@ -88,49 +136,80 @@ export const AdminScoresPage: React.FC = () => {
   const activeRound = currentRoundData?.activeRound;
   const allTeams = currentRoundData?.allTeams || [];
   const assignments = currentRoundData?.assignments || [];
+  const scoredCount = Object.keys(lockedScores).length;
+  const allTeamsScored = allTeams.length > 0 && scoredCount >= allTeams.length;
 
   return (
     <div className="min-h-screen flex flex-col bg-transparent text-slate-900">
       <Navbar />
 
-      <div className="flex-1 max-w-7xl w-full mx-auto flex">
+      <div className="flex-1 max-w-7xl w-full mx-auto flex flex-col lg:flex-row">
         <AdminSidebar />
 
-        <main className="flex-1 p-6 space-y-6">
+        <main className="flex-1 p-4 sm:p-6 space-y-6">
           
-          <div className="flex items-center justify-between border-b border-slate-200 pb-4">
+          {/* Header */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-200 pb-4 gap-4">
             <div>
-              <span className="text-xs font-mono uppercase tracking-widest text-[#EA4335] font-bold">
-                SCORE EVALUATION ROOM
-              </span>
-              <h1 className="text-3xl font-black text-slate-900 tracking-tight">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-mono uppercase tracking-widest text-[#EA4335] font-bold">
+                  EVALUATION ROOM
+                </span>
+                <span className="px-2.5 py-0.5 rounded-full bg-red-50 text-[#EA4335] border border-red-200 text-xs font-mono font-black">
+                  {scoredCount} / {allTeams.length} TEAMS SCORED
+                </span>
+              </div>
+              <h1 className="text-3xl font-black text-slate-900 tracking-tight mt-1">
                 {activeRound ? `ROUND ${activeRound.round_number} SCORE ENTRY` : 'SCORE ENTRY'}
               </h1>
             </div>
 
             {activeRound && (
-              <button
-                onClick={handleOpenPreview}
-                className="btn-gdg-blue flex items-center gap-2"
-              >
-                <Eye className="w-4 h-4" />
-                PREVIEW & SUBMIT ROUND
-              </button>
+              <div className="flex items-center gap-3">
+                <button
+                  onClick={handleOpenPreview}
+                  className="btn-gdg-blue flex items-center gap-2"
+                >
+                  <Eye className="w-4 h-4" />
+                  PREVIEW & SUBMIT ROUND
+                </button>
+              </div>
             )}
           </div>
 
+          {/* Success / Error Alerts */}
           {successMsg && (
-            <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm flex items-center gap-2 font-bold">
+            <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm flex items-center gap-2.5 font-bold">
+              <CheckCircle2 className="w-5 h-5 flex-shrink-0 text-[#34A853]" />
               <span>{successMsg}</span>
             </div>
           )}
 
           {errorMsg && (
-            <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-sm flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 text-rose-600 flex-shrink-0" />
+            <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-sm flex items-center gap-2.5 font-bold">
+              <AlertCircle className="w-5 h-5 text-rose-600 flex-shrink-0" />
               <span>{errorMsg}</span>
             </div>
           )}
+
+          {/* Validation Rules Info Callout */}
+          <div className="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-600">
+            <div className="flex items-center gap-2.5">
+              <Info className="w-4 h-4 text-[#4285F4] flex-shrink-0" />
+              <span>
+                <strong>Validation Enforced:</strong> Teams <strong>must spin and be assigned on the wheel</strong> before marks can be entered. Once saved, marks are <strong>permanently locked 🔒</strong>.
+              </span>
+            </div>
+
+            {allTeamsScored && (
+              <Link
+                to="/admin/round"
+                className="btn-gdg-blue text-xs py-1.5 px-3.5 flex items-center gap-1.5 whitespace-nowrap"
+              >
+                PROCEED TO NEXT ROUND <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            )}
+          </div>
 
           {!activeRound ? (
             <div className="p-8 rounded-3xl bg-white border border-slate-200 text-center space-y-3 shadow-sm">
@@ -142,47 +221,101 @@ export const AdminScoresPage: React.FC = () => {
           ) : (
             <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4 shadow-sm">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                <span className="text-xs font-mono font-bold uppercase text-slate-400">TEAM & ASSIGNED GAME</span>
-                <span className="text-xs font-mono font-bold uppercase text-slate-400">POINTS (0 - 100)</span>
+                <span className="text-xs font-mono font-bold uppercase text-slate-400">
+                  PARTICIPATING TEAMS ({allTeams.length})
+                </span>
+                <span className="text-xs font-mono font-bold uppercase text-slate-400">
+                  MARKS (0 - 100 PTS) · LOCKED AFTER SAVE
+                </span>
               </div>
 
               <div className="space-y-3">
                 {allTeams.map((team: any) => {
                   const assignment = assignments.find((a: any) => a.team_id === team.id);
+                  const isLocked = lockedScores[team.id] !== undefined;
                   const currentScore = scoresInput[team.id] ?? '';
+                  const hasAssignment = !!assignment;
 
                   return (
                     <div
                       key={team.id}
-                      className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                      className={`p-4 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all ${
+                        isLocked
+                          ? 'bg-emerald-50/40 border-emerald-200'
+                          : !hasAssignment
+                          ? 'bg-slate-50/60 border-slate-200 opacity-80'
+                          : 'bg-slate-50 border-slate-200 hover:border-slate-300'
+                      }`}
                     >
                       <div>
                         <div className="flex items-center gap-2">
                           <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: team.color || '#4285F4' }} />
                           <h4 className="font-extrabold text-base text-slate-900">{team.team_name}</h4>
+                          {isLocked && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-[10px] font-mono font-bold">
+                              <Lock className="w-3 h-3" /> Locked
+                            </span>
+                          )}
+                          {!hasAssignment && !isLocked && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 text-[10px] font-mono font-bold">
+                              ⚠️ Unassigned
+                            </span>
+                          )}
                         </div>
                         <span className="text-xs font-mono text-slate-400 block mt-0.5">
-                          Assigned Challenge: {assignment ? <strong className="text-slate-700">🎯 {assignment.game_name}</strong> : <span className="text-amber-600 font-bold">Unassigned</span>}
+                          {hasAssignment ? (
+                            <span>Challenge: <strong className="text-slate-800">🎯 {assignment.game_name}</strong></span>
+                          ) : (
+                            <span className="text-amber-600 font-medium">Challenge: Wheel Spin Required Before Scoring</span>
+                          )}
                         </span>
                       </div>
 
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="number"
-                          min="0"
-                          max="100"
-                          value={currentScore}
-                          onChange={(e) => handleScoreChange(team.id, e.target.value)}
-                          placeholder="0"
-                          className="w-28 px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 font-mono font-bold text-center text-lg focus:outline-none focus:ring-2 focus:ring-[#4285F4]"
-                        />
-                        <button
-                          onClick={() => handleSaveIndividualScore(team.id)}
-                          className="p-2.5 rounded-xl bg-[#4285F4]/10 hover:bg-[#4285F4]/20 text-[#4285F4] transition-all font-bold text-xs flex items-center gap-1"
-                          title="Save Score"
-                        >
-                          <Save className="w-4 h-4" /> Save
-                        </button>
+                      <div className="flex items-center gap-3">
+                        {isLocked ? (
+                          /* Locked State */
+                          <div className="flex items-center gap-2">
+                            <div className="px-5 py-2.5 rounded-xl bg-white border border-emerald-300 text-emerald-800 font-mono font-black text-lg shadow-sm flex items-center gap-1.5">
+                              <span>+{lockedScores[team.id]}</span>
+                              <span className="text-xs font-mono text-emerald-600 font-bold">PTS</span>
+                            </div>
+                            <div className="p-2 rounded-xl bg-emerald-100/60 text-emerald-700" title="Score locked">
+                              <Lock className="w-4 h-4" />
+                            </div>
+                          </div>
+                        ) : !hasAssignment ? (
+                          /* Unassigned State - Action to Spin Wheel First */
+                          <div className="flex items-center gap-2">
+                            <Link
+                              to="/admin/spin"
+                              className="btn-gdg-outline text-xs py-2 px-3 font-bold flex items-center gap-1.5"
+                            >
+                              <Disc className="w-3.5 h-3.5 text-[#EA4335]" /> SPIN WHEEL FIRST
+                            </Link>
+                          </div>
+                        ) : (
+                          /* Assigned & Editable State */
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="number"
+                              min="0"
+                              max="100"
+                              value={currentScore}
+                              onChange={(e) => handleScoreChange(team.id, e.target.value)}
+                              placeholder="0-100"
+                              className="w-28 px-3 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-900 font-mono font-bold text-center text-lg focus:outline-none focus:ring-2 focus:ring-[#4285F4]"
+                            />
+                            <button
+                              onClick={() => handleSaveIndividualScore(team.id, hasAssignment)}
+                              disabled={savingTeamId === team.id || !currentScore.trim()}
+                              className="btn-gdg-blue text-xs py-2.5 px-4 font-bold flex items-center gap-1.5 disabled:opacity-50"
+                              title="Save and lock score"
+                            >
+                              <Save className="w-3.5 h-3.5" />
+                              {savingTeamId === team.id ? 'Saving...' : 'Save & Lock'}
+                            </button>
+                          </div>
+                        )}
                       </div>
                     </div>
                   );

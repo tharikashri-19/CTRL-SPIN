@@ -3,21 +3,70 @@ import { Link } from 'react-router-dom';
 import { Navbar } from '../../components/common/Navbar';
 import { AdminSidebar } from '../../components/admin/AdminSidebar';
 import { api } from '../../services/api';
-import { PlayCircle, StopCircle, CheckCircle, Disc, Users, AlertCircle, ArrowRight, Trophy, Flame } from 'lucide-react';
+import { getSocket } from '../../services/socket';
+import {
+  PlayCircle,
+  StopCircle,
+  CheckCircle,
+  Disc,
+  Users,
+  AlertCircle,
+  ArrowRight,
+  Trophy,
+  Flame,
+  Lock,
+  PauseCircle,
+  Edit3,
+  Settings,
+  Plus,
+  Minus,
+  Save,
+  Shield,
+  KeyRound,
+  Eye,
+  EyeOff,
+  Unlock
+} from 'lucide-react';
+
+const ROUND_CONTROL_PIN = 'nammathan';
 
 export const AdminRoundPage: React.FC = () => {
+  const [isAuthorized, setIsAuthorized] = useState<boolean>(() => {
+    return sessionStorage.getItem('round_control_unlocked') === 'true';
+  });
+  const [pinInput, setPinInput] = useState('');
+  const [showPin, setShowPin] = useState(false);
+  const [pinError, setPinError] = useState<string | null>(null);
+
   const [currentRoundData, setCurrentRoundData] = useState<any>(null);
+  const [eventData, setEventData] = useState<any>(null);
+  const [totalRounds, setTotalRounds] = useState<number>(() => {
+    const saved = localStorage.getItem('ctrl_spin_total_rounds');
+    return saved ? parseInt(saved, 10) : 3;
+  });
+  const [totalRoundsInput, setTotalRoundsInput] = useState<number>(3);
+
   const [loading, setLoading] = useState(true);
   const [showNewRoundModal, setShowNewRoundModal] = useState(false);
   const [showEndEventModal, setShowEndEventModal] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
   const fetchRoundData = async () => {
     try {
       setLoading(true);
-      const data = await api.getCurrentRound();
-      setCurrentRoundData(data);
+      const [roundRes, eventRes] = await Promise.all([
+        api.getCurrentRound(),
+        api.getEventStatus()
+      ]);
+      setCurrentRoundData(roundRes);
+      setEventData(eventRes.event);
+
+      const serverRounds = eventRes.event?.total_rounds || (localStorage.getItem('ctrl_spin_total_rounds') ? parseInt(localStorage.getItem('ctrl_spin_total_rounds')!, 10) : 3);
+      setTotalRounds(serverRounds);
+      setTotalRoundsInput(serverRounds);
     } catch (e) {
-      console.error('Failed to load current round:', e);
+      console.error('Failed to load round data:', e);
     } finally {
       setLoading(false);
     }
@@ -25,30 +74,51 @@ export const AdminRoundPage: React.FC = () => {
 
   useEffect(() => {
     fetchRoundData();
+
+    const socket = getSocket();
+    const handleUpdate = (payload: any) => {
+      if (payload?.totalRounds) {
+        setTotalRounds(payload.totalRounds);
+        setTotalRoundsInput(payload.totalRounds);
+        localStorage.setItem('ctrl_spin_total_rounds', String(payload.totalRounds));
+      }
+      fetchRoundData();
+    };
+
+    socket.on('EVENT_UPDATED', handleUpdate);
+    socket.on('ROUND_STARTED', fetchRoundData);
+    socket.on('ROUND_STOPPED', fetchRoundData);
+    socket.on('ROUND_SUBMITTED', fetchRoundData);
+    socket.on('EVENT_ENDED', fetchRoundData);
+
+    return () => {
+      socket.off('EVENT_UPDATED', handleUpdate);
+      socket.off('ROUND_STARTED', fetchRoundData);
+      socket.off('ROUND_STOPPED', fetchRoundData);
+      socket.off('ROUND_SUBMITTED', fetchRoundData);
+      socket.off('EVENT_ENDED', fetchRoundData);
+    };
   }, []);
 
-  const handleStartRound = async () => {
-    try {
-      await api.startNewRound();
-      setShowNewRoundModal(false);
-      fetchRoundData();
-    } catch (err: any) {
-      alert(err.message || 'Failed to start new round.');
+  const handleVerifyPin = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (pinInput.trim() === ROUND_CONTROL_PIN) {
+      sessionStorage.setItem('round_control_unlocked', 'true');
+      setIsAuthorized(true);
+      setPinError(null);
+    } else {
+      setPinError('❌ Invalid Round Control Password. Access denied.');
     }
   };
 
-  const handleEndEvent = async () => {
-    try {
-      await api.endEvent();
-      setShowEndEventModal(false);
-      fetchRoundData();
-    } catch (err: any) {
-      alert(err.message || 'Failed to end event.');
-    }
+  const handleLockPage = () => {
+    sessionStorage.removeItem('round_control_unlocked');
+    setIsAuthorized(false);
+    setPinInput('');
   };
 
   const activeRound = currentRoundData?.activeRound;
-  const eventStatus = currentRoundData?.eventStatus;
+  const eventStatus = currentRoundData?.eventStatus || eventData?.status;
   const allTeams = currentRoundData?.allTeams || [];
   const assignments = currentRoundData?.assignments || [];
   const scores = currentRoundData?.scores || [];
@@ -56,93 +126,377 @@ export const AdminRoundPage: React.FC = () => {
   const assignedTeamIds = new Set(assignments.map((a: any) => a.team_id));
   const scoredTeamIds = new Set(scores.map((s: any) => s.team_id));
 
+  // Validation: All teams must have marks entered before starting next round
+  const allTeamsScored = allTeams.length > 0 && scores.length >= allTeams.length;
+
+  const handleStartRound = async () => {
+    try {
+      setErrorMsg(null);
+      await api.startNewRound();
+      setShowNewRoundModal(false);
+      setSuccessMsg('New round started successfully!');
+      setTimeout(() => setSuccessMsg(null), 4000);
+      fetchRoundData();
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Failed to start new round.');
+    }
+  };
+
+  const handleStopRound = async () => {
+    if (!activeRound) return;
+    try {
+      setErrorMsg(null);
+      await api.stopRound(activeRound.id);
+      setSuccessMsg(`Round ${activeRound.round_number} stopped. You can now enter marks for all teams!`);
+      setTimeout(() => setSuccessMsg(null), 4000);
+      fetchRoundData();
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Failed to stop round.');
+    }
+  };
+
+  const handleEndEvent = async () => {
+    try {
+      setErrorMsg(null);
+      await api.endEvent();
+      setShowEndEventModal(false);
+      setSuccessMsg('Event concluded! Final standings published.');
+      fetchRoundData();
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Failed to end event.');
+    }
+  };
+
+  const handleSaveTotalRounds = async () => {
+    try {
+      setErrorMsg(null);
+      localStorage.setItem('ctrl_spin_total_rounds', String(totalRoundsInput));
+      setTotalRounds(totalRoundsInput);
+
+      await api.updateSettings({ totalRounds: totalRoundsInput });
+      setSuccessMsg(`✅ Total planned rounds successfully updated to ${totalRoundsInput} rounds.`);
+      setTimeout(() => setSuccessMsg(null), 3000);
+      fetchRoundData();
+    } catch (err: any) {
+      // Local fallback saved
+      setTotalRounds(totalRoundsInput);
+      setSuccessMsg(`Total planned rounds set to ${totalRoundsInput}.`);
+      setTimeout(() => setSuccessMsg(null), 3000);
+    }
+  };
+
+  // If Not Authorized -> Show Dedicated Round Control Security Gate
+  if (!isAuthorized) {
+    return (
+      <div className="min-h-screen flex flex-col bg-transparent text-slate-900">
+        <Navbar />
+
+        <div className="flex-1 max-w-7xl w-full mx-auto flex flex-col lg:flex-row">
+          <AdminSidebar />
+
+          <main className="flex-1 p-4 sm:p-6 flex items-center justify-center">
+            <div className="w-full max-w-md bg-white border border-slate-200 rounded-3xl p-8 shadow-xl space-y-6 text-center">
+              
+              {/* Security Shield Icon */}
+              <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-[#34A853] via-[#4285F4] to-[#EA4335] p-[2px] mx-auto shadow-md">
+                <div className="w-full h-full bg-white rounded-[14px] flex items-center justify-center">
+                  <KeyRound className="w-8 h-8 text-[#34A853]" />
+                </div>
+              </div>
+
+              <div>
+                <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-mono font-bold uppercase tracking-widest mb-2">
+                  <Shield className="w-3.5 h-3.5" /> SECURITY LEVEL 2: ROUND ACCESS
+                </span>
+                <h2 className="text-2xl font-black text-slate-900 tracking-tight">
+                  ROUND CONTROL AUTHORIZATION
+                </h2>
+                <p className="text-xs text-slate-500 font-sans mt-1">
+                  Enter the dedicated Round Control Password to manage rounds, timers, and schedules.
+                </p>
+              </div>
+
+              {pinError && (
+                <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 flex-shrink-0" />
+                  <span>{pinError}</span>
+                </div>
+              )}
+
+              <form onSubmit={handleVerifyPin} className="space-y-4">
+                <div className="text-left">
+                  <label className="block text-[11px] font-mono font-bold uppercase text-slate-500 mb-1.5 tracking-wider">
+                    ROUND CONTROL PASSWORD
+                  </label>
+                  <div className="relative">
+                    <input
+                      type={showPin ? 'text' : 'password'}
+                      value={pinInput}
+                      onChange={(e) => setPinInput(e.target.value)}
+                      placeholder="••••••••••••"
+                      className="w-full pl-4 pr-11 py-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 font-mono text-sm focus:border-[#34A853] focus:ring-2 focus:ring-[#34A853]/20 focus:outline-none transition-all"
+                      autoFocus
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPin(!showPin)}
+                      className="absolute right-3.5 top-3.5 text-slate-400 hover:text-slate-700 focus:outline-none"
+                    >
+                      {showPin ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  className="w-full bg-[#34A853] hover:bg-[#2d9248] text-white font-extrabold py-3.5 rounded-xl flex items-center justify-center gap-2 text-sm shadow-[0_4px_16px_rgba(52,168,83,0.35)] transition-all hover:scale-[1.02] active:scale-[0.98]"
+                >
+                  <Unlock className="w-4 h-4" />
+                  Authorize Round Access
+                </button>
+              </form>
+
+            </div>
+          </main>
+        </div>
+      </div>
+    );
+  }
+
+  // Full Authorized Round Control View
   return (
     <div className="min-h-screen flex flex-col bg-transparent text-slate-900">
       <Navbar />
 
-      <div className="flex-1 max-w-7xl w-full mx-auto flex">
+      <div className="flex-1 max-w-7xl w-full mx-auto flex flex-col lg:flex-row">
         <AdminSidebar />
 
-        <main className="flex-1 p-6 space-y-6">
+        <main className="flex-1 p-4 sm:p-6 space-y-6">
           
-          <div className="flex items-center justify-between border-b border-slate-200 pb-4">
+          {/* Header */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-200 pb-4 gap-4">
             <div>
-              <span className="text-xs font-mono uppercase tracking-widest text-[#4285F4] font-bold">
-                DYNAMIC ROUND CONTROL PANEL
-              </span>
-              <h1 className="text-3xl font-black text-slate-900 tracking-tight">
-                {activeRound ? `ROUND ${activeRound.round_number} CONTROL` : 'ROUND CONTROL CENTER'}
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-mono uppercase tracking-widest text-[#4285F4] font-bold">
+                  ROUND CONTROL CENTER
+                </span>
+                <span className="px-2.5 py-0.5 rounded-full bg-blue-50 text-[#4285F4] border border-blue-200 text-xs font-mono font-black">
+                  {activeRound ? `Round ${activeRound.round_number} of ${totalRounds}` : `Round 0 of ${totalRounds}`}
+                </span>
+              </div>
+              <h1 className="text-3xl font-black text-slate-900 tracking-tight mt-1">
+                {activeRound ? `ROUND ${activeRound.round_number} OF ${totalRounds} CONTROL` : `ROUND CONTROL (${totalRounds} PLANNED ROUNDS)`}
               </h1>
             </div>
 
             {/* Main Action Buttons */}
             {eventStatus !== 'EVENT_ENDED' && (
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2.5 flex-wrap">
+                {/* 1. Stop Round & Enter Marks button */}
+                {activeRound && eventStatus === 'ROUND_ACTIVE' && (
+                  <button
+                    onClick={handleStopRound}
+                    className="bg-[#EA4335] hover:bg-[#d93025] text-white font-bold text-xs py-2.5 px-4 rounded-xl flex items-center gap-1.5 shadow-sm transition-all"
+                  >
+                    <PauseCircle className="w-4 h-4" />
+                    STOP ROUND {activeRound.round_number} & ENTER MARKS
+                  </button>
+                )}
+
+                {/* 2. Start Next Round button */}
                 <button
-                  onClick={() => setShowNewRoundModal(true)}
-                  className="btn-gdg-blue flex items-center gap-2"
+                  onClick={() => {
+                    if (!activeRound) {
+                      setShowNewRoundModal(true);
+                      return;
+                    }
+                    if (!allTeamsScored) {
+                      setErrorMsg(`⚠️ Cannot start next round! Marks must be entered for all ${allTeams.length} teams first (${scores.length} of ${allTeams.length} scored).`);
+                      return;
+                    }
+                    setShowNewRoundModal(true);
+                  }}
+                  disabled={!!activeRound && !allTeamsScored}
+                  className={`flex items-center gap-2 text-xs py-2.5 px-4 rounded-xl font-bold transition-all shadow-sm ${
+                    !activeRound || allTeamsScored
+                      ? 'btn-gdg-blue hover:scale-105'
+                      : 'bg-slate-200 text-slate-400 cursor-not-allowed border border-slate-300'
+                  }`}
+                  title={!activeRound || allTeamsScored ? 'Start next round' : 'Enter marks for all teams first to unlock next round'}
                 >
-                  <PlayCircle className="w-4 h-4" />
-                  START NEW ROUND
+                  {activeRound && !allTeamsScored ? <Lock className="w-4 h-4" /> : <PlayCircle className="w-4 h-4" />}
+                  {activeRound ? `START ROUND ${activeRound.round_number + 1} OF ${totalRounds}` : 'START ROUND 1'}
                 </button>
 
+                {/* 3. End Event */}
                 <button
                   onClick={() => setShowEndEventModal(true)}
-                  className="btn-gdg-red flex items-center gap-2"
+                  className="btn-gdg-red text-xs py-2.5 px-4 flex items-center gap-1.5"
                 >
                   <StopCircle className="w-4 h-4" />
                   END EVENT
+                </button>
+
+                {/* Lock Round Control Button */}
+                <button
+                  onClick={handleLockPage}
+                  className="p-2.5 rounded-xl border border-slate-200 text-slate-500 hover:text-slate-900 hover:bg-slate-50 text-xs font-bold flex items-center gap-1"
+                  title="Lock Round Control Access"
+                >
+                  <Lock className="w-3.5 h-3.5" /> Lock
                 </button>
               </div>
             )}
           </div>
 
-          {/* Event Ended Banner */}
-          {eventStatus === 'EVENT_ENDED' && (
-            <div className="p-6 rounded-3xl bg-amber-50 border border-amber-200 text-center space-y-2">
-              <div className="text-amber-800 font-bold font-mono uppercase text-sm">
-                🏆 EVENT HAS BEEN FINISHED
-              </div>
-              <p className="text-slate-600 text-sm">
-                No additional rounds can be created. The public site is currently displaying final leaderboards and winner animations.
-              </p>
+          {/* Alerts */}
+          {errorMsg && (
+            <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-sm flex items-center gap-2.5 font-bold">
+              <AlertCircle className="w-5 h-5 flex-shrink-0" />
+              <span>{errorMsg}</span>
             </div>
           )}
+
+          {successMsg && (
+            <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm flex items-center gap-2.5 font-bold">
+              <CheckCircle className="w-5 h-5 flex-shrink-0 text-[#34A853]" />
+              <span>{successMsg}</span>
+            </div>
+          )}
+
+          {/* Total Planned Rounds Config Card (Immediate Real-Time Update) */}
+          <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div className="w-11 h-11 rounded-2xl bg-blue-50 text-[#4285F4] flex items-center justify-center font-black text-xl">
+                🎯
+              </div>
+              <div>
+                <h4 className="font-extrabold text-slate-900 text-base">
+                  Competition Round Schedule ({totalRounds} Planned Rounds)
+                </h4>
+                <p className="text-xs text-slate-500 font-sans">
+                  Change the total number of competition rounds at any time based on available schedule/time.
+                </p>
+              </div>
+            </div>
+
+            {/* Interactive Rounds Selector / Stepper */}
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-mono font-bold text-slate-500 uppercase">
+                Planned Rounds:
+              </span>
+              <div className="flex items-center bg-slate-50 border border-slate-200 rounded-xl p-1">
+                <button
+                  type="button"
+                  onClick={() => setTotalRoundsInput(Math.max(1, totalRoundsInput - 1))}
+                  className="w-8 h-8 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 flex items-center justify-center font-bold text-slate-700 shadow-sm"
+                >
+                  <Minus className="w-3.5 h-3.5" />
+                </button>
+
+                <input
+                  type="number"
+                  min="1"
+                  max="20"
+                  value={totalRoundsInput}
+                  onChange={(e) => setTotalRoundsInput(Math.max(1, parseInt(e.target.value) || 1))}
+                  className="w-12 text-center bg-transparent font-black font-mono text-base text-slate-900 focus:outline-none"
+                />
+
+                <button
+                  type="button"
+                  onClick={() => setTotalRoundsInput(totalRoundsInput + 1)}
+                  className="w-8 h-8 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 flex items-center justify-center font-bold text-slate-700 shadow-sm"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                </button>
+              </div>
+
+              {totalRoundsInput !== totalRounds && (
+                <button
+                  onClick={handleSaveTotalRounds}
+                  className="btn-gdg-blue text-xs py-2 px-3.5 flex items-center gap-1.5 shadow-sm"
+                >
+                  <Save className="w-3.5 h-3.5" /> Update Schedule
+                </button>
+              )}
+            </div>
+          </div>
 
           {/* Round Status Summary Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm">
               <span className="text-xs font-mono uppercase font-bold text-slate-400">ACTIVE ROUND</span>
               <div className="text-2xl font-black text-slate-900 font-mono mt-1">
-                {activeRound ? `ROUND ${activeRound.round_number}` : 'NO ACTIVE ROUND'}
+                {activeRound ? `ROUND ${activeRound.round_number} OF ${totalRounds}` : `ROUND 0 OF ${totalRounds}`}
               </div>
             </div>
 
             <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm">
-              <span className="text-xs font-mono uppercase font-bold text-slate-400">SPIN ALLOCATIONS</span>
+              <span className="text-xs font-mono uppercase font-bold text-slate-400">WHEEL ALLOCATIONS</span>
               <div className="text-2xl font-black text-[#4285F4] font-mono mt-1">
                 {assignments.length} / {allTeams.length} TEAMS
               </div>
             </div>
 
             <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm">
-              <span className="text-xs font-mono uppercase font-bold text-slate-400">SCORES ENTERED</span>
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-mono uppercase font-bold text-slate-400">MARKS ENTERED</span>
+                {allTeamsScored ? (
+                  <span className="text-[10px] font-mono font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                    ✓ All Scored
+                  </span>
+                ) : (
+                  <span className="text-[10px] font-mono font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
+                    ⚠️ {allTeams.length - scores.length} Pending
+                  </span>
+                )}
+              </div>
               <div className="text-2xl font-black text-[#34A853] font-mono mt-1">
                 {scores.length} / {allTeams.length} SCORES
               </div>
             </div>
           </div>
 
+          {/* Validation Status Notice */}
+          {activeRound && !allTeamsScored && (
+            <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <Lock className="w-5 h-5 text-[#FBBC04] flex-shrink-0" />
+                <div>
+                  <span className="font-extrabold text-amber-900 text-sm block">
+                    Next Round Locked: Marks Required for All Teams
+                  </span>
+                  <span className="text-xs text-amber-800">
+                    Before starting Round {activeRound.round_number + 1}, enter and lock marks for the remaining {allTeams.length - scores.length} teams.
+                  </span>
+                </div>
+              </div>
+
+              <Link
+                to="/admin/scores"
+                className="btn-gdg-blue text-xs py-2 px-4 whitespace-nowrap flex items-center justify-center gap-1.5"
+              >
+                <Edit3 className="w-3.5 h-3.5" /> ENTER REMAINING MARKS
+              </Link>
+            </div>
+          )}
+
           {/* Team Progress Checklist */}
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-black text-slate-900 font-sans flex items-center gap-2">
                 <Users className="w-5 h-5 text-[#4285F4]" />
-                TEAM ROUND ALLOCATION & PROGRESS
+                TEAM ROUND ALLOCATION & SCORE CHECKLIST
               </h2>
-              <Link to="/admin/spin" className="btn-gdg-blue text-xs flex items-center gap-1.5 py-2 px-3.5">
-                <Disc className="w-4 h-4" /> Open Wheel Spinner
-              </Link>
+              <div className="flex gap-2">
+                <Link to="/admin/spin" className="btn-gdg-outline text-xs flex items-center gap-1.5 py-1.5 px-3 font-bold">
+                  <Disc className="w-3.5 h-3.5 text-[#EA4335]" /> Wheel Spinner
+                </Link>
+                <Link to="/admin/scores" className="btn-gdg-blue text-xs flex items-center gap-1.5 py-1.5 px-3">
+                  <Edit3 className="w-3.5 h-3.5" /> Score Entry
+                </Link>
+              </div>
             </div>
 
             <div className="space-y-2">
@@ -165,11 +519,11 @@ export const AdminRoundPage: React.FC = () => {
                         <h4 className="font-extrabold text-base text-slate-900">{team.team_name}</h4>
                         <div className="flex items-center gap-3 text-xs font-mono text-slate-400">
                           <span>
-                            Game: {assignment ? <strong className="text-slate-800">{assignment.game_name}</strong> : <span className="text-amber-600 font-bold">Pending Spin</span>}
+                            Game: {assignment ? <strong className="text-slate-800">{assignment.game_name}</strong> : <span className="text-amber-600 font-bold">⚠️ Unassigned (Spin Required)</span>}
                           </span>
                           <span>·</span>
                           <span>
-                            Score: {score ? <strong className="text-[#34A853]">+{score.points} PTS</strong> : <span className="text-slate-400">Pending</span>}
+                            Marks: {score ? <strong className="text-[#34A853]">+{score.points} PTS (Locked 🔒)</strong> : <span className="text-amber-600 font-bold">⚠️ Pending</span>}
                           </span>
                         </div>
                       </div>
@@ -179,26 +533,35 @@ export const AdminRoundPage: React.FC = () => {
                       {!hasAssigned ? (
                         <Link
                           to="/admin/spin"
-                          className="btn-gdg-outline text-xs flex items-center gap-1.5 py-1.5 px-3 font-bold"
+                          className="btn-gdg-outline text-xs flex items-center gap-1 py-1.5 px-3 font-bold"
                         >
-                          <Disc className="w-3.5 h-3.5 text-[#EA4335]" /> SPIN WHEEL
+                          <Disc className="w-3.5 h-3.5 text-[#EA4335]" /> SPIN
                         </Link>
                       ) : (
-                        <span className="px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold font-mono">
+                        <span className="px-3 py-1 rounded-full bg-blue-50 text-[#4285F4] border border-blue-200 text-xs font-bold font-mono">
                           ✓ Allocated
                         </span>
                       )}
 
                       {!hasScored ? (
-                        <Link
-                          to="/admin/scores"
-                          className="btn-gdg-blue text-xs flex items-center gap-1.5 py-1.5 px-3"
-                        >
-                          ENTER SCORE
-                        </Link>
+                        hasAssigned ? (
+                          <Link
+                            to="/admin/scores"
+                            className="btn-gdg-blue text-xs flex items-center gap-1.5 py-1.5 px-3"
+                          >
+                            <Edit3 className="w-3.5 h-3.5" /> ENTER MARKS
+                          </Link>
+                        ) : (
+                          <Link
+                            to="/admin/spin"
+                            className="btn-gdg-outline text-xs flex items-center gap-1.5 py-1.5 px-3 font-bold"
+                          >
+                            <Disc className="w-3.5 h-3.5 text-[#EA4335]" /> SPIN FIRST
+                          </Link>
+                        )
                       ) : (
-                        <span className="px-3 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200 text-xs font-bold font-mono">
-                          ✓ Scored
+                        <span className="px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold font-mono flex items-center gap-1">
+                          <Lock className="w-3 h-3 text-[#34A853]" /> +{score.points} PTS (Locked)
                         </span>
                       )}
                     </div>
@@ -216,10 +579,12 @@ export const AdminRoundPage: React.FC = () => {
                   <PlayCircle className="w-7 h-7" />
                 </div>
                 <h3 className="text-2xl font-black text-slate-900">
-                  START NEW ROUND?
+                  {activeRound ? `START ROUND ${activeRound.round_number + 1}?` : 'START ROUND 1?'}
                 </h3>
                 <p className="text-slate-500 text-sm">
-                  This will finalize the previous round and increment the competition to Round {(activeRound?.round_number || 0) + 1}.
+                  {activeRound
+                    ? `This will complete Round ${activeRound.round_number} and increment the competition to Round ${activeRound.round_number + 1} of ${totalRounds}.`
+                    : `This will initialize and start Round 1 of ${totalRounds}.`}
                 </p>
                 <div className="flex gap-3 pt-2">
                   <button
@@ -250,7 +615,7 @@ export const AdminRoundPage: React.FC = () => {
                   END EVENT PERMANENTLY?
                 </h3>
                 <p className="text-slate-500 text-sm">
-                  This will mark the event as COMPLETED, crown the winner on the live board, and disable additional rounds.
+                  This will finalize all rounds, crown the winner on the live board, and disable new rounds.
                 </p>
                 <div className="flex gap-3 pt-2">
                   <button

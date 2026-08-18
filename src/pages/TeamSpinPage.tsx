@@ -117,10 +117,10 @@ export const TeamSpinPage: React.FC = () => {
     <div className="min-h-screen flex flex-col bg-transparent text-slate-900">
       <Navbar currentRoundNumber={activeRound?.round_number || 1} />
 
-      <div className="flex-1 max-w-7xl w-full mx-auto flex">
+      <div className="flex-1 max-w-7xl w-full mx-auto flex flex-col lg:flex-row">
         {isAdminLoggedIn && <AdminSidebar />}
 
-        <main className="flex-1 p-6 space-y-6 flex flex-col items-center">
+        <main className="flex-1 p-4 sm:p-6 space-y-6 flex flex-col items-center">
           
           {/* Header */}
           <div className="w-full text-center space-y-2 border-b border-slate-200 pb-4">

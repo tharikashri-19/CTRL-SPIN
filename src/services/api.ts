@@ -89,6 +89,7 @@ export const api = {
   getRounds: () => request<any[]>('/rounds'),
   getCurrentRound: () => request<any>('/rounds/current'),
   startNewRound: () => request<{ message: string; round: any }>('/rounds/start', { method: 'POST' }),
+  stopRound: (id: number) => request<{ message: string }>(`/rounds/${id}/stop`, { method: 'POST' }),
 
   // Spin
   spinWheel: (teamId: number, autoCommit?: boolean) => request<any>('/spin', {

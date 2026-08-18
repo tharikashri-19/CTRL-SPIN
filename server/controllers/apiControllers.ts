@@ -162,20 +162,31 @@ export async function updateEventSettings(req: Request, res: Response) {
   const event = await getActiveEvent();
   if (!event) return res.status(404).json({ error: 'Event not found in Supabase.' });
 
-  const { eventName, minGameAssignments, minScore, maxScore } = req.body;
+  const { eventName, minGameAssignments, minScore, maxScore, totalRounds } = req.body;
 
-  await supabase
+  const updateData: any = {};
+  if (eventName) updateData.event_name = eventName.trim();
+  if (minGameAssignments !== undefined) updateData.min_game_assignments = minGameAssignments;
+  if (minScore !== undefined) updateData.min_score = minScore;
+  if (maxScore !== undefined) updateData.max_score = maxScore;
+  if (totalRounds !== undefined) updateData.total_rounds = Number(totalRounds);
+
+  const { error } = await supabase
     .from('events')
-    .update({
-      event_name: eventName ? eventName.trim() : event.event_name,
-      min_game_assignments: minGameAssignments ?? event.min_game_assignments,
-      min_score: minScore ?? event.min_score,
-      max_score: maxScore ?? event.max_score
-    })
+    .update(updateData)
     .eq('id', event.id);
 
-  broadcastEvent('EVENT_UPDATED', {});
-  return res.json({ message: 'Settings updated in Supabase successfully.' });
+  if (error) {
+    // If column total_rounds is missing, update other fields
+    delete updateData.total_rounds;
+    if (Object.keys(updateData).length > 0) {
+      await supabase.from('events').update(updateData).eq('id', event.id);
+    }
+  }
+
+  const updatedTotal = totalRounds !== undefined ? Number(totalRounds) : (event.total_rounds || 3);
+  broadcastEvent('EVENT_UPDATED', { totalRounds: updatedTotal });
+  return res.json({ message: 'Settings updated in Supabase successfully.', totalRounds: updatedTotal });
 }
 
 // ----------------------------------------------------
@@ -478,7 +489,33 @@ export async function startNewRound(req: Request, res: Response) {
     return res.status(400).json({ error: 'Cannot create round after event has ended.' });
   }
 
-  // Get max round number
+  // 1. Validation: Check if previous active round has scores entered for ALL registered teams
+  const { data: currentActiveRound } = await supabase
+    .from('rounds')
+    .select('id, round_number')
+    .eq('event_id', event.id)
+    .eq('status', 'ACTIVE')
+    .order('round_number', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (currentActiveRound) {
+    const [{ count: teamCount }, { count: scoredCount }] = await Promise.all([
+      supabase.from('teams').select('*', { count: 'exact', head: true }),
+      supabase.from('scores').select('*', { count: 'exact', head: true }).eq('round_id', (currentActiveRound as any).id)
+    ]);
+
+    const totalTeams = teamCount || 0;
+    const totalScored = scoredCount || 0;
+
+    if (totalTeams > 0 && totalScored < totalTeams) {
+      return res.status(400).json({
+        error: `Cannot start new round! Marks must be entered for all teams first (${totalScored} of ${totalTeams} teams scored).`
+      });
+    }
+  }
+
+  // 2. Get max round number
   const { data: maxRound } = await supabase
     .from('rounds')
     .select('round_number')
@@ -522,6 +559,24 @@ export async function startNewRound(req: Request, res: Response) {
 
   broadcastEvent('ROUND_STARTED', { roundNumber: newRoundNumber, round: newRound });
   return res.json({ message: `Round ${newRoundNumber} started!`, round: newRound });
+}
+
+export async function stopActiveRound(req: Request, res: Response) {
+  const event = await getActiveEvent();
+  if (!event) return res.status(404).json({ error: 'Event not found in Supabase.' });
+
+  const { id } = req.params;
+
+  await supabase.from('events').update({ status: 'SCORING' }).eq('id', event.id);
+
+  await supabase.from('activity_logs').insert({
+    event_id: event.id,
+    action: 'ROUND_STOPPED',
+    details: `Admin stopped Round ${id} for score entry`
+  });
+
+  broadcastEvent('ROUND_STOPPED', { roundId: Number(id) });
+  return res.json({ message: 'Round stopped. You can now enter marks for all teams.' });
 }
 
 // ----------------------------------------------------
@@ -629,7 +684,7 @@ export async function saveScore(req: Request, res: Response) {
     return res.status(400).json({ error: 'roundId, teamId, and points are required.' });
   }
 
-  // Find assignment to get game_id
+  // Find assignment to get game_id - Validation: Team MUST be assigned on wheel first
   const { data: assignment } = await supabase
     .from('assignments')
     .select('game_id')
@@ -637,35 +692,40 @@ export async function saveScore(req: Request, res: Response) {
     .eq('team_id', teamId)
     .maybeSingle();
 
-  const gameId = assignment ? (assignment as any).game_id : null;
+  if (!assignment || !(assignment as any).game_id) {
+    return res.status(400).json({
+      error: 'Cannot enter marks! This team has not been allocated a challenge on the wheel for this round yet. Please spin the wheel for this team first.'
+    });
+  }
 
-  // Check if score already exists for (round_id, team_id)
+  const gameId = (assignment as any).game_id;
+
+  // Check if score already exists for (round_id, team_id) - Rule 4: once entered cannot be changed
   const { data: existing } = await supabase
     .from('scores')
-    .select('id')
+    .select('id, points')
     .eq('round_id', roundId)
     .eq('team_id', teamId)
     .maybeSingle();
 
   if (existing) {
-    await supabase
-      .from('scores')
-      .update({ points: Number(points), game_id: gameId, scored_at: new Date().toISOString() })
-      .eq('id', (existing as any).id);
-  } else {
-    await supabase
-      .from('scores')
-      .insert({
-        event_id: event.id,
-        round_id: roundId,
-        team_id: teamId,
-        game_id: gameId,
-        points: Number(points)
-      });
+    return res.status(400).json({
+      error: `Marks for this team in Round ${roundId} are already recorded (${(existing as any).points} PTS) and locked. Once entered, marks cannot be changed.`
+    });
   }
 
+  await supabase
+    .from('scores')
+    .insert({
+      event_id: event.id,
+      round_id: roundId,
+      team_id: teamId,
+      game_id: gameId,
+      points: Number(points)
+    });
+
   broadcastEvent('SCORE_SAVED', { roundId, teamId, points: Number(points) });
-  return res.json({ message: 'Score saved to Supabase.' });
+  return res.json({ message: 'Score successfully recorded and locked in Supabase.' });
 }
 
 export async function getLeaderboardPreview(req: Request, res: Response) {

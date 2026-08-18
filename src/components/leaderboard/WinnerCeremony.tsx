@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { LeaderboardEntry } from '../../types';
-import { Trophy, Crown, Sparkles, Award, Star } from 'lucide-react';
+import { Trophy, Crown, Sparkles, Award, Star, Users2 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { soundFx } from '../../services/sound';
 
@@ -10,9 +10,9 @@ interface WinnerCeremonyProps {
 }
 
 export const WinnerCeremony: React.FC<WinnerCeremonyProps> = ({ leaderboard }) => {
-  const winner = leaderboard[0];
-  const runnerUp = leaderboard[1];
-  const thirdPlace = leaderboard[2];
+  const topScore = leaderboard.length > 0 ? leaderboard[0].totalScore : 0;
+  const winners = leaderboard.filter(t => t.totalScore === topScore);
+  const isTiedWinner = winners.length > 1;
 
   useEffect(() => {
     soundFx.playFanfare();
@@ -66,7 +66,7 @@ export const WinnerCeremony: React.FC<WinnerCeremonyProps> = ({ leaderboard }) =
       </motion.div>
 
       {/* Champion Highlight Box */}
-      {winner && (
+      {winners.length > 0 && (
         <motion.div
           initial={{ y: 40, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
@@ -80,65 +80,42 @@ export const WinnerCeremony: React.FC<WinnerCeremonyProps> = ({ leaderboard }) =
           </div>
 
           <span className="text-xs font-mono uppercase tracking-widest text-amber-600 font-extrabold block mb-1">
-            ULTIMATE WINNER · 1ST PLACE
+            {isTiedWinner ? `CO-CHAMPIONS · TIED 1ST PLACE (${winners.length} TEAMS)` : 'ULTIMATE WINNER · 1ST PLACE'}
           </span>
 
           <h2 className="text-4xl sm:text-5xl font-black text-slate-900 tracking-tight mb-2">
-            {winner.teamName}
+            {winners.map(w => w.teamName).join(' & ')}
           </h2>
 
           <div className="inline-block px-8 py-2.5 rounded-2xl bg-amber-50 border border-amber-300 text-amber-900 text-3xl font-black font-mono tracking-tight shadow-sm">
-            {winner.totalScore} POINTS
+            {topScore} POINTS
           </div>
         </motion.div>
       )}
 
-      {/* Top 3 Podium Cards */}
+      {/* Podium Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 w-full max-w-4xl pt-2">
-        {/* Silver #2 */}
-        {runnerUp && (
-          <motion.div
-            initial={{ y: 30, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            transition={{ delay: 0.4 }}
-            className="p-6 rounded-3xl bg-white border border-slate-200 shadow-sm flex flex-col items-center justify-between"
-          >
-            <span className="text-3xl mb-1">🥈</span>
-            <span className="text-xs font-bold text-slate-400 uppercase font-mono">2nd Place</span>
-            <h3 className="text-xl font-black text-slate-900 mt-1 mb-2">{runnerUp.teamName}</h3>
-            <span className="text-xl font-black text-[#4285F4] font-mono">{runnerUp.totalScore} PTS</span>
-          </motion.div>
-        )}
-
-        {/* Gold #1 */}
-        {winner && (
-          <motion.div
-            initial={{ y: 30, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            transition={{ delay: 0.3 }}
-            className="p-6 rounded-3xl bg-white border-2 border-amber-300 shadow-md flex flex-col items-center justify-between sm:-translate-y-2"
-          >
-            <span className="text-4xl mb-1">🥇</span>
-            <span className="text-xs font-bold text-amber-600 uppercase font-mono">1st Champion</span>
-            <h3 className="text-2xl font-black text-slate-900 mt-1 mb-2">{winner.teamName}</h3>
-            <span className="text-2xl font-black text-amber-600 font-mono">{winner.totalScore} PTS</span>
-          </motion.div>
-        )}
-
-        {/* Bronze #3 */}
-        {thirdPlace && (
-          <motion.div
-            initial={{ y: 30, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            transition={{ delay: 0.5 }}
-            className="p-6 rounded-3xl bg-white border border-amber-200 shadow-sm flex flex-col items-center justify-between"
-          >
-            <span className="text-3xl mb-1">🥉</span>
-            <span className="text-xs font-bold text-amber-700 uppercase font-mono">3rd Place</span>
-            <h3 className="text-xl font-black text-slate-900 mt-1 mb-2">{thirdPlace.teamName}</h3>
-            <span className="text-xl font-black text-[#34A853] font-mono">{thirdPlace.totalScore} PTS</span>
-          </motion.div>
-        )}
+        {leaderboard.slice(0, 3).map((team, idx) => {
+          const isFirst = team.totalScore === topScore;
+          return (
+            <motion.div
+              key={team.teamId}
+              initial={{ y: 30, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              transition={{ delay: 0.3 + idx * 0.1 }}
+              className={`p-6 rounded-3xl bg-white border-2 shadow-sm flex flex-col items-center justify-between ${
+                isFirst ? 'border-amber-300 ring-2 ring-amber-200/50 shadow-md sm:-translate-y-2' : 'border-slate-200'
+              }`}
+            >
+              <span className="text-4xl mb-1">{isFirst ? '🥇' : idx === 1 ? '🥈' : '🥉'}</span>
+              <span className="text-xs font-bold text-slate-400 uppercase font-mono">
+                {isFirst ? '1st Place Champion' : idx === 1 ? '2nd Place' : '3rd Place'}
+              </span>
+              <h3 className="text-2xl font-black text-slate-900 mt-1 mb-2">{team.teamName}</h3>
+              <span className="text-2xl font-black font-mono text-[#4285F4]">{team.totalScore} PTS</span>
+            </motion.div>
+          );
+        })}
       </div>
 
     </div>

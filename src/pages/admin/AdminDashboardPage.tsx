@@ -42,10 +42,10 @@ export const AdminDashboardPage: React.FC = () => {
     <div className="min-h-screen flex flex-col bg-transparent text-slate-900">
       <Navbar eventStatus={eventData?.status} currentRoundNumber={stats.currentRoundNumber} />
 
-      <div className="flex-1 max-w-7xl w-full mx-auto flex">
+      <div className="flex-1 max-w-7xl w-full mx-auto flex flex-col lg:flex-row">
         <AdminSidebar />
 
-        <main className="flex-1 p-6 space-y-7">
+        <main className="flex-1 p-4 sm:p-6 space-y-6">
 
           {/* Page Header */}
           <div className="flex items-center justify-between pb-4 border-b border-slate-200">

@@ -75,3 +75,7 @@ Step 6: CHOOSE (START NEW ROUND OR END EVENT)
 - Build Status: Clean compilation (Vite built 2043 modules with 0 errors)
 - Execution Status: Verified running on http://localhost:5173
 ================================================================================
+1)do validations like without entering points for all team cant start new round 
+2)without spinning wheel and in unassigned can enter marks
+3)in round control give option to enter number of rounds and can be chnaged after based on time
+4)in round control page after starting round 1 stop round 1 and enter mark only after enternig mark for all teams we should start next round , once mark enterd for one team for one round can tbe changed

@@ -29,6 +29,7 @@ import {
   getRounds,
   getCurrentRound,
   startNewRound,
+  stopActiveRound,
   spinWheel,
   assignTeamGame,
   saveScore,
@@ -93,6 +94,7 @@ app.put('/api/games/:id', requireAdmin, updateGame);
 app.delete('/api/games/:id', requireAdmin, deleteGame);
 
 app.post('/api/rounds/start', requireAdmin, startNewRound);
+app.post('/api/rounds/:id/stop', requireAdmin, stopActiveRound);
 
 app.post('/api/scores', requireAdmin, saveScore);
 app.get('/api/leaderboard/preview', requireAdmin, getLeaderboardPreview);
