@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Navbar } from '../../components/common/Navbar';
 import { AdminSidebar } from '../../components/admin/AdminSidebar';
 import { api } from '../../services/api';
-import { Settings, RefreshCw, Save, AlertTriangle, Shield, Check } from 'lucide-react';
+import { Settings, RefreshCw, Save, AlertTriangle, Shield, Check, Eye, EyeOff, KeyRound } from 'lucide-react';
 
 export const AdminSettingsPage: React.FC = () => {
   const [eventName, setEventName] = useState('CTRL+SPIN Championship');
@@ -10,8 +10,11 @@ export const AdminSettingsPage: React.FC = () => {
   const [minScore, setMinScore] = useState(0);
   const [maxScore, setMaxScore] = useState(100);
   
+  const ROUND_CONTROL_PIN = 'nammathan';
   const [showResetModal, setShowResetModal] = useState(false);
-  const [confirmText, setConfirmText] = useState('');
+  const [resetPassword, setResetPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [resetError, setResetError] = useState<string | null>(null);
   
   const [message, setMessage] = useState<string | null>(null);
 
@@ -49,20 +52,23 @@ export const AdminSettingsPage: React.FC = () => {
     }
   };
 
-  const handleResetEvent = async () => {
-    if (confirmText !== 'RESET') {
-      alert('Type "RESET" to confirm.');
+  const handleResetEvent = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (resetPassword.trim() !== ROUND_CONTROL_PIN) {
+      setResetError('❌ Invalid Round Control Password. Access denied.');
       return;
     }
 
     try {
       await api.resetEvent();
       setShowResetModal(false);
-      setConfirmText('');
-      setMessage('Event test data cleared successfully.');
+      setResetPassword('');
+      setResetError(null);
+      setMessage('✅ Event test data successfully reset and cleared.');
+      setTimeout(() => setMessage(null), 4000);
       fetchSettings();
     } catch (err: any) {
-      alert(err.message || 'Failed to reset event.');
+      setResetError(err.message || 'Failed to reset event.');
     }
   };
 
@@ -172,41 +178,78 @@ export const AdminSettingsPage: React.FC = () => {
 
           {/* Reset Confirmation Modal */}
           {showResetModal && (
-            <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
-              <div className="w-full max-w-md bg-white border border-slate-200 rounded-3xl p-6 space-y-4 shadow-xl text-center">
-                <div className="w-14 h-14 rounded-2xl bg-rose-50 text-[#EA4335] mx-auto flex items-center justify-center">
-                  <AlertTriangle className="w-7 h-7" />
+            <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+              <div className="w-full max-w-md bg-white border border-slate-200 rounded-3xl p-7 space-y-5 shadow-2xl text-center animate-in fade-in zoom-in-95 duration-200">
+                <div className="w-16 h-16 rounded-2xl bg-rose-50 border border-rose-200 text-[#EA4335] mx-auto flex items-center justify-center shadow-sm">
+                  <Shield className="w-8 h-8" />
                 </div>
-                <h3 className="text-2xl font-black text-slate-900">
-                  CONFIRM EVENT RESET
-                </h3>
-                <p className="text-slate-500 text-sm">
-                  Type <strong className="text-rose-600 font-mono">RESET</strong> below to confirm deletion of rounds and scores:
-                </p>
-                <input
-                  type="text"
-                  value={confirmText}
-                  onChange={(e) => setConfirmText(e.target.value)}
-                  placeholder="Type RESET"
-                  className="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-rose-300 text-slate-900 font-mono font-bold text-center uppercase"
-                />
-                <div className="flex gap-3 pt-2">
-                  <button
-                    onClick={() => {
-                      setShowResetModal(false);
-                      setConfirmText('');
-                    }}
-                    className="flex-1 py-2.5 rounded-xl border border-slate-200 text-slate-600 font-bold hover:bg-slate-50"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    onClick={handleResetEvent}
-                    className="flex-1 btn-gdg-red py-2.5 rounded-xl"
-                  >
-                    Confirm Reset
-                  </button>
+                
+                <div>
+                  <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-rose-50 border border-rose-200 text-rose-800 text-[11px] font-mono font-bold uppercase tracking-widest mb-1.5">
+                    <AlertTriangle className="w-3.5 h-3.5" /> SECURITY CONFIRMATION
+                  </span>
+                  <h3 className="text-2xl font-black text-slate-900 tracking-tight">
+                    CONFIRM EVENT RESET
+                  </h3>
+                  <p className="text-slate-500 text-xs mt-1">
+                    Enter the <strong className="text-slate-800">Round Control Password</strong> to authorize wiping all active rounds, spins, and score data:
+                  </p>
                 </div>
+
+                {resetError && (
+                  <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold flex items-center gap-2 text-left">
+                    <AlertTriangle className="w-4 h-4 flex-shrink-0" />
+                    <span>{resetError}</span>
+                  </div>
+                )}
+
+                <form onSubmit={handleResetEvent} className="space-y-4 text-left">
+                  <div>
+                    <label className="block text-[11px] font-mono font-bold uppercase text-slate-500 mb-1 tracking-wider">
+                      ROUND CONTROL PASSWORD
+                    </label>
+                    <div className="relative">
+                      <input
+                        type={showPassword ? 'text' : 'password'}
+                        value={resetPassword}
+                        onChange={(e) => {
+                          setResetPassword(e.target.value);
+                          setResetError(null);
+                        }}
+                        placeholder="Enter round control password"
+                        className="w-full pl-4 pr-11 py-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 font-mono text-sm focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 focus:outline-none transition-all"
+                        autoFocus
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(!showPassword)}
+                        className="absolute right-3.5 top-3.5 text-slate-400 hover:text-slate-700 focus:outline-none"
+                      >
+                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="flex gap-3 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowResetModal(false);
+                        setResetPassword('');
+                        setResetError(null);
+                      }}
+                      className="flex-1 py-3 rounded-xl border border-slate-200 text-slate-600 font-bold hover:bg-slate-50 text-sm transition-all"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      className="flex-1 btn-gdg-red py-3 rounded-xl text-sm font-black shadow-md hover:scale-[1.02] active:scale-[0.98] transition-all"
+                    >
+                      Confirm Reset
+                    </button>
+                  </div>
+                </form>
               </div>
             </div>
           )}

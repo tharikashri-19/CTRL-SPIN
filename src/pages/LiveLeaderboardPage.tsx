@@ -60,12 +60,18 @@ export const LiveLeaderboardPage: React.FC = () => {
       }
     });
 
+    socket.on('SCORE_SAVED', fetchLeaderboard);
+    socket.on('ROUND_STARTED', fetchLeaderboard);
+    socket.on('ROUND_STOPPED', fetchLeaderboard);
     socket.on('EVENT_ENDED', fetchLeaderboard);
     socket.on('EVENT_RESET', fetchLeaderboard);
     socket.on('EVENT_UPDATED', fetchLeaderboard);
 
     return () => {
       socket.off('ROUND_SUBMITTED');
+      socket.off('SCORE_SAVED', fetchLeaderboard);
+      socket.off('ROUND_STARTED', fetchLeaderboard);
+      socket.off('ROUND_STOPPED', fetchLeaderboard);
       socket.off('EVENT_ENDED', fetchLeaderboard);
       socket.off('EVENT_RESET', fetchLeaderboard);
       socket.off('EVENT_UPDATED', fetchLeaderboard);

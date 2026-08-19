@@ -31,9 +31,7 @@ import {
 const ROUND_CONTROL_PIN = 'nammathan';
 
 export const AdminRoundPage: React.FC = () => {
-  const [isAuthorized, setIsAuthorized] = useState<boolean>(() => {
-    return sessionStorage.getItem('round_control_unlocked') === 'true';
-  });
+  const [isAuthorized, setIsAuthorized] = useState<boolean>(false);
   const [pinInput, setPinInput] = useState('');
   const [showPin, setShowPin] = useState(false);
   const [pinError, setPinError] = useState<string | null>(null);
@@ -129,16 +127,31 @@ export const AdminRoundPage: React.FC = () => {
   // Validation: All teams must have marks entered before starting next round
   const allTeamsScored = allTeams.length > 0 && scores.length >= allTeams.length;
 
-  const handleStartRound = async () => {
+  const handleStartEvent = async () => {
     try {
       setErrorMsg(null);
-      await api.startNewRound();
-      setShowNewRoundModal(false);
-      setSuccessMsg('New round started successfully!');
+      await api.startEvent();
+      setSuccessMsg('🚀 Event is now LIVE! You can now start Round 1.');
       setTimeout(() => setSuccessMsg(null), 4000);
       fetchRoundData();
     } catch (err: any) {
-      setErrorMsg(err.message || 'Failed to start new round.');
+      setErrorMsg(err.message || 'Failed to start event.');
+    }
+  };
+
+  const handleStartRound = async () => {
+    try {
+      setErrorMsg(null);
+      if (eventStatus === 'READY') {
+        await api.startEvent();
+      }
+      await api.startNewRound();
+      setShowNewRoundModal(false);
+      setSuccessMsg('Round initialized and started successfully!');
+      setTimeout(() => setSuccessMsg(null), 4000);
+      fetchRoundData();
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Failed to start round.');
     }
   };
 
@@ -280,18 +293,37 @@ export const AdminRoundPage: React.FC = () => {
                 <span className="text-xs font-mono uppercase tracking-widest text-[#4285F4] font-bold">
                   ROUND CONTROL CENTER
                 </span>
-                <span className="px-2.5 py-0.5 rounded-full bg-blue-50 text-[#4285F4] border border-blue-200 text-xs font-mono font-black">
-                  {activeRound ? `Round ${activeRound.round_number} of ${totalRounds}` : `Round 0 of ${totalRounds}`}
+                <span className={`px-2.5 py-0.5 rounded-full border text-xs font-mono font-black ${
+                  eventStatus === 'READY'
+                    ? 'bg-slate-100 text-slate-700 border-slate-300'
+                    : 'bg-blue-50 text-[#4285F4] border-blue-200'
+                }`}>
+                  {eventStatus === 'READY' ? 'PRE-EVENT (READY)' : activeRound ? `Round ${activeRound.round_number} of ${totalRounds}` : `Round 0 of ${totalRounds}`}
                 </span>
               </div>
               <h1 className="text-3xl font-black text-slate-900 tracking-tight mt-1">
-                {activeRound ? `ROUND ${activeRound.round_number} OF ${totalRounds} CONTROL` : `ROUND CONTROL (${totalRounds} PLANNED ROUNDS)`}
+                {eventStatus === 'READY'
+                  ? `EVENT READY (${totalRounds} PLANNED ROUNDS)`
+                  : activeRound
+                  ? `ROUND ${activeRound.round_number} OF ${totalRounds} CONTROL`
+                  : `ROUND CONTROL (${totalRounds} PLANNED ROUNDS)`}
               </h1>
             </div>
 
             {/* Main Action Buttons */}
             {eventStatus !== 'EVENT_ENDED' && (
               <div className="flex items-center gap-2.5 flex-wrap">
+                {/* Pre-Event State: Start Event button */}
+                {eventStatus === 'READY' && (
+                  <button
+                    onClick={handleStartEvent}
+                    className="bg-[#34A853] hover:bg-[#2d9448] text-white font-black text-xs py-2.5 px-4 rounded-xl flex items-center gap-2 shadow-md hover:scale-105 active:scale-95 transition-all"
+                  >
+                    <PlayCircle className="w-4 h-4" />
+                    START EVENT
+                  </button>
+                )}
+
                 {/* 1. Stop Round & Enter Marks button */}
                 {activeRound && eventStatus === 'ROUND_ACTIVE' && (
                   <button
@@ -303,39 +335,43 @@ export const AdminRoundPage: React.FC = () => {
                   </button>
                 )}
 
-                {/* 2. Start Next Round button */}
-                <button
-                  onClick={() => {
-                    if (!activeRound) {
+                {/* 2. Start Next Round button (Only visible once event has begun / is LIVE) */}
+                {eventStatus !== 'READY' && (
+                  <button
+                    onClick={() => {
+                      if (!activeRound) {
+                        setShowNewRoundModal(true);
+                        return;
+                      }
+                      if (!allTeamsScored) {
+                        setErrorMsg(`⚠️ Cannot start next round! Marks must be entered for all ${allTeams.length} teams first (${scores.length} of ${allTeams.length} scored).`);
+                        return;
+                      }
                       setShowNewRoundModal(true);
-                      return;
-                    }
-                    if (!allTeamsScored) {
-                      setErrorMsg(`⚠️ Cannot start next round! Marks must be entered for all ${allTeams.length} teams first (${scores.length} of ${allTeams.length} scored).`);
-                      return;
-                    }
-                    setShowNewRoundModal(true);
-                  }}
-                  disabled={!!activeRound && !allTeamsScored}
-                  className={`flex items-center gap-2 text-xs py-2.5 px-4 rounded-xl font-bold transition-all shadow-sm ${
-                    !activeRound || allTeamsScored
-                      ? 'btn-gdg-blue hover:scale-105'
-                      : 'bg-slate-200 text-slate-400 cursor-not-allowed border border-slate-300'
-                  }`}
-                  title={!activeRound || allTeamsScored ? 'Start next round' : 'Enter marks for all teams first to unlock next round'}
-                >
-                  {activeRound && !allTeamsScored ? <Lock className="w-4 h-4" /> : <PlayCircle className="w-4 h-4" />}
-                  {activeRound ? `START ROUND ${activeRound.round_number + 1} OF ${totalRounds}` : 'START ROUND 1'}
-                </button>
+                    }}
+                    disabled={!!activeRound && !allTeamsScored}
+                    className={`flex items-center gap-2 text-xs py-2.5 px-4 rounded-xl font-bold transition-all shadow-sm ${
+                      !activeRound || allTeamsScored
+                        ? 'btn-gdg-blue hover:scale-105'
+                        : 'bg-slate-200 text-slate-400 cursor-not-allowed border border-slate-300'
+                    }`}
+                    title={!activeRound || allTeamsScored ? 'Start next round' : 'Enter marks for all teams first to unlock next round'}
+                  >
+                    {activeRound && !allTeamsScored ? <Lock className="w-4 h-4" /> : <PlayCircle className="w-4 h-4" />}
+                    {activeRound ? `START ROUND ${activeRound.round_number + 1} OF ${totalRounds}` : 'START ROUND 1'}
+                  </button>
+                )}
 
-                {/* 3. End Event */}
-                <button
-                  onClick={() => setShowEndEventModal(true)}
-                  className="btn-gdg-red text-xs py-2.5 px-4 flex items-center gap-1.5"
-                >
-                  <StopCircle className="w-4 h-4" />
-                  END EVENT
-                </button>
+                {/* 3. End Event (Only shown after competition has started) */}
+                {eventStatus !== 'READY' && (
+                  <button
+                    onClick={() => setShowEndEventModal(true)}
+                    className="btn-gdg-red text-xs py-2.5 px-4 flex items-center gap-1.5"
+                  >
+                    <StopCircle className="w-4 h-4" />
+                    END EVENT
+                  </button>
+                )}
 
                 {/* Lock Round Control Button */}
                 <button
@@ -357,10 +393,28 @@ export const AdminRoundPage: React.FC = () => {
             </div>
           )}
 
-          {successMsg && (
-            <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm flex items-center gap-2.5 font-bold">
-              <CheckCircle className="w-5 h-5 flex-shrink-0 text-[#34A853]" />
-              <span>{successMsg}</span>
+          {/* Pre-Event Notice when Competition is Reset / Ready */}
+          {eventStatus === 'READY' && (
+            <div className="p-4 rounded-2xl bg-blue-50 border border-blue-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-blue-100 text-[#4285F4] flex items-center justify-center font-bold">
+                  🚀
+                </div>
+                <div>
+                  <h4 className="font-extrabold text-slate-900 text-sm">
+                    Competition In Pre-Event (READY) State
+                  </h4>
+                  <p className="text-xs text-slate-600 font-sans">
+                    The competition is ready. Click <strong>START EVENT</strong> to begin the live event.
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={handleStartEvent}
+                className="bg-[#34A853] hover:bg-[#2d9448] text-white font-bold text-xs py-2.5 px-4 rounded-xl flex items-center justify-center gap-1.5 shadow-sm transition-all whitespace-nowrap"
+              >
+                <PlayCircle className="w-4 h-4" /> START EVENT NOW
+              </button>
             </div>
           )}
 

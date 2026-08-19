@@ -1,37 +1,51 @@
 import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { Navbar } from '../components/common/Navbar';
 import { api } from '../services/api';
 import { getSocket } from '../services/socket';
-import { Team, Game } from '../types';
-import { Users, Gamepad2, Trophy, Flame, CheckCircle, Clock, Sparkles, Brain, Code, Puzzle, Zap } from 'lucide-react';
-
-const ICON_MAP: Record<string, any> = {
-  brain: Brain,
-  code: Code,
-  puzzle: Puzzle,
-  zap: Zap,
-};
+import { Team } from '../types';
+import {
+  Users,
+  Gamepad2,
+  Trophy,
+  Flame,
+  CheckCircle,
+  Clock,
+  Sparkles,
+  Lock,
+  ArrowRight,
+  AlertCircle,
+  ShieldCheck
+} from 'lucide-react';
 
 export const MemberTeamPage: React.FC = () => {
   const [teams, setTeams] = useState<Team[]>([]);
   const [selectedTeamId, setSelectedTeamId] = useState<number | null>(null);
   const [currentRoundNumber, setCurrentRoundNumber] = useState<number>(1);
+  const [activeRoundData, setActiveRoundData] = useState<any | null>(null);
+  const [eventStatus, setEventStatus] = useState<string>('READY');
   const [activeAssignment, setActiveAssignment] = useState<any | null>(null);
+  const [currentRoundScore, setCurrentRoundScore] = useState<any | null>(null);
   const [teamHistory, setTeamHistory] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
 
   const fetchMemberData = async () => {
     try {
       setLoading(true);
-      const [teamsData, roundData] = await Promise.all([
+      const [teamsData, roundData, eventData] = await Promise.all([
         api.getTeams(),
-        api.getCurrentRound()
+        api.getCurrentRound(),
+        api.getEventStatus()
       ]);
 
       setTeams(teamsData);
+      setEventStatus(eventData.event?.status || roundData.eventStatus || 'READY');
+      setActiveRoundData(roundData.activeRound || null);
 
       if (roundData.activeRound) {
         setCurrentRoundNumber(roundData.activeRound.round_number);
+      } else if (eventData.stats?.currentRoundNumber) {
+        setCurrentRoundNumber(eventData.stats.currentRoundNumber);
       }
 
       const teamToSelect = selectedTeamId || (teamsData.length > 0 ? teamsData[0].id : null);
@@ -49,13 +63,30 @@ export const MemberTeamPage: React.FC = () => {
   const loadTeamAssignmentAndHistory = async (teamId: number, roundDataObj?: any) => {
     try {
       const rd = roundDataObj || await api.getCurrentRound();
-      if (rd.assignments) {
-        const found = rd.assignments.find((a: any) => a.team_id === teamId);
-        setActiveAssignment(found || null);
+      setActiveRoundData(rd.activeRound || null);
+      setEventStatus(rd.eventStatus || 'READY');
+
+      if (rd.activeRound) {
+        setCurrentRoundNumber(rd.activeRound.round_number);
+      }
+
+      // Check assignment for active round
+      if (rd.assignments && rd.assignments.length > 0) {
+        const foundAssign = rd.assignments.find((a: any) => a.team_id === teamId);
+        setActiveAssignment(foundAssign || null);
       } else {
         setActiveAssignment(null);
       }
 
+      // Check score for active round
+      if (rd.scores && rd.scores.length > 0) {
+        const foundScore = rd.scores.find((s: any) => s.team_id === teamId);
+        setCurrentRoundScore(foundScore || null);
+      } else {
+        setCurrentRoundScore(null);
+      }
+
+      // Load full team history across all rounds
       const historyData = await api.getTeamHistory(teamId);
       setTeamHistory(historyData);
     } catch (e) {
@@ -76,15 +107,23 @@ export const MemberTeamPage: React.FC = () => {
     };
 
     socket.on('TEAM_SPUN', refresh);
+    socket.on('SCORE_SAVED', refresh);
     socket.on('ROUND_STARTED', fetchMemberData);
+    socket.on('ROUND_STOPPED', refresh);
     socket.on('ROUND_SUBMITTED', refresh);
     socket.on('EVENT_UPDATED', fetchMemberData);
+    socket.on('EVENT_ENDED', fetchMemberData);
+    socket.on('EVENT_RESET', fetchMemberData);
 
     return () => {
       socket.off('TEAM_SPUN', refresh);
+      socket.off('SCORE_SAVED', refresh);
       socket.off('ROUND_STARTED', fetchMemberData);
+      socket.off('ROUND_STOPPED', refresh);
       socket.off('ROUND_SUBMITTED', refresh);
       socket.off('EVENT_UPDATED', fetchMemberData);
+      socket.off('EVENT_ENDED', fetchMemberData);
+      socket.off('EVENT_RESET', fetchMemberData);
     };
   }, [selectedTeamId]);
 
@@ -93,11 +132,154 @@ export const MemberTeamPage: React.FC = () => {
     loadTeamAssignmentAndHistory(teamId);
   };
 
-  const selectedTeamName = teams.find(t => t.id === selectedTeamId)?.team_name || 'Select Team';
+  const selectedTeam = teams.find(t => t.id === selectedTeamId);
+  const selectedTeamName = selectedTeam?.team_name || 'Select Team';
+
+  // Helper renderer for assignment & round challenge status
+  const renderCurrentRoundChallengeCard = () => {
+    // 1. EVENT ENDED STATE
+    if (eventStatus === 'EVENT_ENDED') {
+      return (
+        <div className="p-8 rounded-3xl bg-gradient-to-r from-amber-500/10 via-yellow-500/20 to-amber-500/10 border-2 border-amber-300 text-center space-y-4 shadow-card-soft">
+          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-xs font-mono font-black uppercase tracking-widest">
+            <Trophy className="w-4 h-4 text-[#FBBC04]" /> COMPETITION CONCLUDED
+          </div>
+          <div className="space-y-1">
+            <span className="text-xs uppercase font-mono text-slate-500 font-bold block">
+              {selectedTeamName}
+            </span>
+            <h2 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">
+              EVENT COMPLETED 🎉
+            </h2>
+          </div>
+          <p className="text-slate-600 text-sm max-w-md mx-auto">
+            All rounds are officially finished! Check the Live Leaderboard to see your final standing and ceremony results.
+          </p>
+          <div className="pt-2 flex justify-center">
+            <Link to="/leaderboard" className="btn-gdg-blue flex items-center gap-2 text-sm py-2.5 px-5">
+              <Trophy className="w-4 h-4 text-[#FBBC04]" />
+              VIEW OFFICIAL LEADERBOARD
+            </Link>
+          </div>
+        </div>
+      );
+    }
+
+    // 2. ROUND NOT STARTED YET (NIL STATE)
+    if (!activeRoundData) {
+      return (
+        <div className="p-8 rounded-3xl bg-white border border-slate-200 text-center space-y-4 shadow-sm">
+          <div className="w-14 h-14 mx-auto rounded-2xl bg-slate-100 border border-slate-200 text-slate-500 flex items-center justify-center">
+            <Clock className="w-7 h-7" />
+          </div>
+          <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-slate-100 border border-slate-200 text-slate-600 text-xs font-mono font-bold uppercase tracking-widest">
+            STATUS: NIL
+          </div>
+          <h2 className="text-2xl sm:text-3xl font-black text-slate-800 tracking-tight">
+            ROUND NOT STARTED
+          </h2>
+          <p className="text-slate-500 text-sm max-w-md mx-auto font-sans">
+            Round {currentRoundNumber || 1} has not started yet. Please wait for the Event Administrator to start the round.
+          </p>
+        </div>
+      );
+    }
+
+    const roundNum = activeRoundData.round_number;
+
+    // 3. ROUND STARTED BUT NOT ASSIGNED YET FOR THIS TEAM
+    if (!activeAssignment) {
+      return (
+        <div className="p-8 rounded-3xl bg-white border-2 border-amber-200 text-center space-y-4 shadow-sm relative overflow-hidden">
+          <div className="w-14 h-14 mx-auto rounded-2xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center">
+            <Clock className="w-7 h-7 animate-pulse" />
+          </div>
+          <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-xs font-mono font-extrabold uppercase tracking-wider">
+            STATUS: NIL · WHEEL SPIN PENDING
+          </div>
+          <div className="space-y-1">
+            <span className="text-xs uppercase font-mono text-slate-400 font-bold block">
+              {selectedTeamName}
+            </span>
+            <h2 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+              ROUND {roundNum} STARTED, BUT NOT ASSIGNED FOR YOU YET
+            </h2>
+          </div>
+          <p className="text-slate-500 text-sm max-w-md mx-auto font-sans">
+            Round {roundNum} is active! Please wait for the Event Administrator to trigger the wheel spin for <strong>{selectedTeamName}</strong>.
+          </p>
+        </div>
+      );
+    }
+
+    // 4. ROUND STARTED, GAME ASSIGNED, BUT SCORED ALREADY (COMPLETED FOR THIS TEAM)
+    if (currentRoundScore) {
+      return (
+        <div
+          className="p-8 rounded-3xl bg-white border-2 shadow-card-soft text-center space-y-4 relative overflow-hidden transition-all duration-300"
+          style={{ borderColor: activeAssignment.color || '#34A853' }}
+        >
+          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-300 text-xs font-extrabold font-mono uppercase tracking-wider shadow-sm">
+            <ShieldCheck className="w-4 h-4 text-[#34A853]" /> ROUND {roundNum} COMPLETED & SCORED
+          </div>
+
+          <div className="space-y-1">
+            <span className="text-xs uppercase font-mono text-slate-400 block font-bold">
+              {selectedTeamName}
+            </span>
+            <h2 className="text-3xl sm:text-5xl font-black text-slate-900 tracking-tight">
+              🎯 {activeAssignment.game_name}
+            </h2>
+          </div>
+
+          {/* Locked Score Pill */}
+          <div className="inline-flex items-center gap-2 px-6 py-2.5 rounded-2xl bg-emerald-50 border-2 border-emerald-300 text-emerald-800 text-2xl font-mono font-black shadow-sm">
+            <Lock className="w-5 h-5 text-[#34A853]" /> +{currentRoundScore.points} PTS (LOCKED 🔒)
+          </div>
+
+          <p className="text-slate-600 text-sm max-w-md mx-auto font-sans">
+            Great performance, <strong>{selectedTeamName}</strong>! Your score for Round {roundNum} has been officially locked. Please wait for the next round to start.
+          </p>
+        </div>
+      );
+    }
+
+    // 5. ROUND STARTED & ASSIGNED FOR YOU (CHALLENGE IN PROGRESS)
+    return (
+      <div
+        className="p-8 rounded-3xl bg-white border-2 shadow-card-soft text-center space-y-4 relative overflow-hidden transition-all duration-300"
+        style={{ borderColor: activeAssignment.color || '#4285F4' }}
+      >
+        <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-blue-50 text-[#4285F4] border border-blue-200 text-xs font-extrabold font-mono uppercase tracking-wider">
+          <Flame className="w-4 h-4 text-[#4285F4] animate-bounce" /> ROUND {roundNum} STARTED
+        </div>
+
+        <div className="space-y-1">
+          <span className="text-xs uppercase font-mono text-slate-400 block font-bold">
+            {selectedTeamName} · ASSIGNED CHALLENGE:
+          </span>
+          <h2 className="text-3xl sm:text-5xl font-black text-slate-900 tracking-tight">
+            🎯 {activeAssignment.game_name}
+          </h2>
+        </div>
+
+        <div
+          className="p-3.5 rounded-2xl border text-white font-extrabold text-base sm:text-lg shadow-md inline-block px-8"
+          style={{ backgroundColor: activeAssignment.color || '#4285F4', borderColor: activeAssignment.color }}
+        >
+          ROUND {roundNum} ASSIGNED GAME FOR YOU
+        </div>
+
+        <p className="text-slate-600 text-sm max-w-md mx-auto font-sans">
+          Proceed to your challenge station and give it your best! The Administrator will record and lock your score upon completion.
+        </p>
+      </div>
+    );
+  };
 
   return (
     <div className="min-h-screen flex flex-col bg-transparent text-slate-900">
-      <Navbar currentRoundNumber={currentRoundNumber} />
+      <Navbar currentRoundNumber={activeRoundData ? activeRoundData.round_number : currentRoundNumber} />
 
       <main className="flex-1 max-w-5xl w-full mx-auto px-4 py-8 space-y-8">
         
@@ -110,7 +292,7 @@ export const MemberTeamPage: React.FC = () => {
             MY TEAM DASHBOARD
           </h1>
           <p className="text-slate-500 text-sm font-mono">
-            Select your team name to view your assigned game for the current round and score history.
+            Select your team name to view live round allocation status, assigned challenges, and score history.
           </p>
         </div>
 
@@ -165,50 +347,9 @@ export const MemberTeamPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Current Game Assignment Card */}
+        {/* Dynamic Assignment & Status Card */}
         <div className="max-w-2xl mx-auto w-full">
-          {activeAssignment ? (
-            <div
-              className="p-8 rounded-3xl bg-white border-2 shadow-card-soft text-center space-y-4 relative overflow-hidden transition-all duration-300"
-              style={{ borderColor: activeAssignment.color || '#4285F4' }}
-            >
-              <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-extrabold font-mono uppercase tracking-wider">
-                <CheckCircle className="w-4 h-4 text-emerald-600" /> GAME ASSIGNED FOR ROUND {currentRoundNumber}
-              </div>
-
-              <div className="space-y-1">
-                <span className="text-xs uppercase font-mono text-slate-400 block font-bold">
-                  {selectedTeamName}
-                </span>
-                <h2 className="text-3xl sm:text-5xl font-black text-slate-900 tracking-tight">
-                  🎯 {activeAssignment.game_name}
-                </h2>
-              </div>
-
-              <div
-                className="p-4 rounded-2xl border text-white font-extrabold text-lg shadow-md inline-block px-8"
-                style={{ backgroundColor: activeAssignment.color || '#4285F4', borderColor: activeAssignment.color }}
-              >
-                ROUND {currentRoundNumber} CHALLENGE
-              </div>
-
-              <p className="text-slate-600 text-sm max-w-md mx-auto">
-                Head over to the challenge zone and perform your best! Admin will enter your final score upon completion.
-              </p>
-            </div>
-          ) : (
-            <div className="p-8 rounded-3xl bg-white border border-slate-200 text-center space-y-4 shadow-sm">
-              <div className="w-12 h-12 mx-auto rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center">
-                <Clock className="w-6 h-6 animate-pulse" />
-              </div>
-              <h2 className="text-2xl font-black text-slate-800">
-                NO GAME ASSIGNED YET FOR ROUND {currentRoundNumber}
-              </h2>
-              <p className="text-slate-500 text-sm max-w-md mx-auto font-mono">
-                Please wait for the Event Administrator to trigger the wheel spin for <strong>{selectedTeamName}</strong>.
-              </p>
-            </div>
-          )}
+          {renderCurrentRoundChallengeCard()}
         </div>
 
         {/* Team Score Stats & Round Breakdown */}
@@ -217,7 +358,7 @@ export const MemberTeamPage: React.FC = () => {
             <div className="flex items-center justify-between border-b border-slate-200 pb-3">
               <div>
                 <span className="text-xs font-mono uppercase text-slate-400 font-bold">PERFORMANCE HISTORY</span>
-                <h3 className="text-xl font-bold text-slate-900">{teamHistory.team.team_name}</h3>
+                <h3 className="text-xl font-bold text-slate-900">{teamHistory.team?.team_name || selectedTeamName}</h3>
               </div>
               <div className="text-right">
                 <span className="text-xs font-mono uppercase text-slate-400 block font-bold">TOTAL SCORE</span>
@@ -238,10 +379,16 @@ export const MemberTeamPage: React.FC = () => {
                       <span className="text-[10px] font-mono uppercase text-slate-400 block font-bold">
                         ROUND {item.roundNumber}
                       </span>
-                      <span className="font-bold text-slate-800">🎯 {item.gameName}</span>
+                      <span className="font-bold text-slate-800">
+                        {item.gameName ? `🎯 ${item.gameName}` : <span className="text-slate-400 italic">No game assigned (NIL)</span>}
+                      </span>
                     </div>
-                    <span className="font-mono font-extrabold text-[#34A853] bg-emerald-50 px-3 py-1 rounded-lg border border-emerald-200">
-                      +{item.points} PTS
+                    <span className={`font-mono font-extrabold px-3 py-1 rounded-lg border text-xs ${
+                      item.points > 0
+                        ? 'text-[#34A853] bg-emerald-50 border-emerald-200'
+                        : 'text-slate-500 bg-slate-50 border-slate-200'
+                    }`}>
+                      {item.points > 0 ? `+${item.points} PTS (🔒)` : '0 PTS'}
                     </span>
                   </div>
                 ))

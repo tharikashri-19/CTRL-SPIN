@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import confetti from 'canvas-confetti';
 import { LeaderboardEntry } from '../../types';
@@ -9,14 +9,17 @@ import {
   Sparkles,
   TrendingUp,
   TrendingDown,
-  Minus,
   Crown,
   Flame,
   RotateCcw,
   FastForward,
   Volume2,
   VolumeX,
-  Users2
+  Users2,
+  Search,
+  Zap,
+  Medal,
+  Award
 } from 'lucide-react';
 import { soundFx, isSoundEnabled, toggleSound } from '../../services/sound';
 
@@ -27,10 +30,10 @@ interface LeaderboardTableProps {
 }
 
 const GDG_BAR_GRADIENTS = [
-  'linear-gradient(90deg, rgba(66,133,244,0.22) 0%, rgba(66,133,244,0.5) 100%)', // Blue
-  'linear-gradient(90deg, rgba(234,67,53,0.22) 0%, rgba(234,67,53,0.5) 100%)',  // Red
-  'linear-gradient(90deg, rgba(251,188,4,0.25) 0%, rgba(251,188,4,0.55) 100%)', // Yellow
-  'linear-gradient(90deg, rgba(52,168,83,0.22) 0%, rgba(52,168,83,0.5) 100%)',  // Green
+  'linear-gradient(90deg, rgba(66,133,244,0.18) 0%, rgba(66,133,244,0.48) 100%)', // Blue
+  'linear-gradient(90deg, rgba(234,67,53,0.18) 0%, rgba(234,67,53,0.48) 100%)',  // Red
+  'linear-gradient(90deg, rgba(251,188,4,0.22) 0%, rgba(251,188,4,0.52) 100%)', // Yellow
+  'linear-gradient(90deg, rgba(52,168,83,0.18) 0%, rgba(52,168,83,0.48) 100%)',  // Green
 ];
 
 type AnimationStage = 'BEFORE' | 'DELTA_REVEAL' | 'COUNTING_UP' | 'LEAPFROG' | 'FINAL';
@@ -41,6 +44,7 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
   highlightNewLeader = false
 }) => {
   const [expandedTeamId, setExpandedTeamId] = useState<number | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
   const [soundOn, setSoundOn] = useState(isSoundEnabled());
   const [stage, setStage] = useState<AnimationStage>('FINAL');
   const [animatedScores, setAnimatedScores] = useState<{ [teamId: number]: number }>({});
@@ -51,19 +55,21 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
   const maxScore = Math.max(...entries.map(e => e.totalScore), 100);
 
   // Compute previous scores (before the latest round) for each team
-  const teamScoreData = entries.map(entry => {
-    const rounds = entry.rounds || [];
-    const latestRound = rounds.length > 0 ? rounds[rounds.length - 1] : null;
-    const latestRoundPoints = latestRound ? latestRound.points : 0;
-    const prevScore = Math.max(0, entry.totalScore - latestRoundPoints);
-    return {
-      ...entry,
-      latestRoundNumber: latestRound ? latestRound.roundNumber : 1,
-      latestRoundPoints,
-      prevScore,
-      finalScore: entry.totalScore
-    };
-  });
+  const teamScoreData = useMemo(() => {
+    return entries.map(entry => {
+      const rounds = entry.rounds || [];
+      const latestRound = rounds.length > 0 ? rounds[rounds.length - 1] : null;
+      const latestRoundPoints = latestRound ? latestRound.points : 0;
+      const prevScore = Math.max(0, entry.totalScore - latestRoundPoints);
+      return {
+        ...entry,
+        latestRoundNumber: latestRound ? latestRound.roundNumber : 1,
+        latestRoundPoints,
+        prevScore,
+        finalScore: entry.totalScore
+      };
+    });
+  }, [entries]);
 
   // Function to calculate standard competition ranks (handles ties: 1, 2, 2, 4)
   const assignCompetitionRanks = (list: typeof teamScoreData, getScore: (item: typeof teamScoreData[0]) => number) => {
@@ -91,17 +97,25 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
   };
 
   // Calculate previous rank mapping (sorted by prevScore)
-  const prevRanked = assignCompetitionRanks(teamScoreData, t => t.prevScore);
-  const prevRankMap = new Map<number, number>();
-  prevRanked.forEach(item => {
-    prevRankMap.set(item.teamId, item.rank);
-  });
+  const prevRanked = useMemo(() => assignCompetitionRanks(teamScoreData, t => t.prevScore), [teamScoreData]);
+  const prevRankMap = useMemo(() => {
+    const map = new Map<number, number>();
+    prevRanked.forEach(item => {
+      map.set(item.teamId, item.rank);
+    });
+    return map;
+  }, [prevRanked]);
 
   // Calculate current list and ranks depending on animation stage
   const isPreReorder = stage === 'BEFORE' || stage === 'DELTA_REVEAL' || stage === 'COUNTING_UP';
-  const currentDisplayList = isPreReorder
-    ? assignCompetitionRanks(teamScoreData, t => (animatedScores[t.teamId] ?? t.prevScore))
-    : assignCompetitionRanks(teamScoreData, t => (stage === 'FINAL' ? t.finalScore : (animatedScores[t.teamId] ?? t.prevScore)));
+  const currentDisplayList = useMemo(() => {
+    const ranked = isPreReorder
+      ? assignCompetitionRanks(teamScoreData, t => (animatedScores[t.teamId] ?? t.prevScore))
+      : assignCompetitionRanks(teamScoreData, t => (stage === 'FINAL' ? t.finalScore : (animatedScores[t.teamId] ?? t.prevScore)));
+
+    if (!searchQuery.trim()) return ranked;
+    return ranked.filter(t => t.teamName.toLowerCase().includes(searchQuery.toLowerCase()));
+  }, [teamScoreData, animatedScores, stage, isPreReorder, searchQuery]);
 
   const clearAllTimeouts = () => {
     timeoutsRef.current.forEach(t => clearTimeout(t));
@@ -173,8 +187,8 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
 
       try {
         confetti({
-          particleCount: 80,
-          spread: 85,
+          particleCount: 90,
+          spread: 80,
           origin: { y: 0.6 }
         });
       } catch (e) {}
@@ -214,7 +228,7 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
   const getRankBadge = (rank: number, isTied: boolean) => {
     if (rank === 1) {
       return (
-        <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-amber-400 via-yellow-300 to-amber-200 text-slate-900 font-black flex flex-col items-center justify-center shadow-[0_4px_16px_rgba(251,188,4,0.5)] border border-amber-300">
+        <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-amber-400 via-yellow-300 to-amber-200 text-slate-900 font-black flex flex-col items-center justify-center shadow-[0_4px_16px_rgba(251,188,4,0.45)] border border-amber-300 relative group">
           <Crown className="w-6 h-6 text-amber-950 animate-bounce" />
           {isTied && <span className="text-[8px] font-mono font-black text-amber-950 uppercase -mt-1">TIE #1</span>}
         </div>
@@ -222,8 +236,8 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
     }
     if (rank === 2) {
       return (
-        <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-slate-200 to-slate-100 text-slate-800 font-black flex flex-col items-center justify-center shadow-sm border border-slate-300">
-          <span className="text-lg">🥈</span>
+        <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-slate-200 via-slate-100 to-slate-50 text-slate-800 font-black flex flex-col items-center justify-center shadow-sm border border-slate-300">
+          <span className="text-xl">🥈</span>
           {isTied && <span className="text-[8px] font-mono font-black text-slate-600 uppercase -mt-1">TIE #2</span>}
         </div>
       );
@@ -231,7 +245,7 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
     if (rank === 3) {
       return (
         <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-amber-600 to-amber-500 text-white font-black flex flex-col items-center justify-center shadow-sm border border-amber-400">
-          <span className="text-lg">🥉</span>
+          <span className="text-xl">🥉</span>
           {isTied && <span className="text-[8px] font-mono font-black text-amber-100 uppercase -mt-1">TIE #3</span>}
         </div>
       );
@@ -244,11 +258,127 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
     );
   };
 
-  return (
-    <div className="w-full space-y-4">
+  // Top 3 for Podium
+  const topThreeTeams = useMemo(() => {
+    const list = assignCompetitionRanks(teamScoreData, t => t.finalScore);
+    return list.slice(0, 3);
+  }, [teamScoreData]);
 
-      {/* Animation Control Bar */}
-      <div className="p-4 rounded-3xl bg-white border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+  return (
+    <div className="w-full space-y-6 relative">
+
+      {/* Ambient Animated Glowing Blobs */}
+      <div className="absolute -top-12 -left-12 w-64 h-64 bg-[#4285F4]/10 rounded-full blur-3xl pointer-events-none animate-pulse" />
+      <div className="absolute top-1/2 -right-12 w-64 h-64 bg-[#FBBC04]/10 rounded-full blur-3xl pointer-events-none animate-pulse" style={{ animationDelay: '1s' }} />
+
+      {/* TOP 3 3D PODIUM SHOWCASE (Animated Podium Cards) */}
+      {topThreeTeams.length >= 2 && (
+        <div className="p-6 rounded-3xl bg-gradient-to-b from-white to-slate-50 border border-slate-200 shadow-sm relative overflow-hidden">
+          <div className="flex items-center justify-between mb-4 border-b border-slate-200/80 pb-3">
+            <div className="flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-[#FBBC04] animate-spin-slow" />
+              <span className="text-xs font-mono font-bold uppercase tracking-wider text-slate-600">
+                CHAMPIONSHIP PODIUM · TOP PERFORMERS
+              </span>
+            </div>
+            <span className="text-xs font-mono font-bold text-slate-400">
+              Live Standing
+            </span>
+          </div>
+
+          <div className="grid grid-cols-3 gap-3 sm:gap-6 items-end pt-4 pb-2">
+            {/* Rank 2 (Silver) */}
+            {topThreeTeams[1] && (
+              <motion.div
+                initial={{ y: 20, opacity: 0 }}
+                animate={{ y: 0, opacity: 1 }}
+                transition={{ duration: 0.5, delay: 0.1 }}
+                className="flex flex-col items-center text-center order-1"
+              >
+                <div className="relative mb-2">
+                  <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-tr from-slate-200 to-slate-100 border border-slate-300 shadow-md flex items-center justify-center text-2xl">
+                    🥈
+                  </div>
+                  <span className="absolute -bottom-2 bg-slate-700 text-white font-mono font-black text-[10px] px-2 py-0.5 rounded-full shadow-sm">
+                    #2
+                  </span>
+                </div>
+                <h4 className="font-black text-sm sm:text-base text-slate-900 tracking-tight truncate max-w-full px-1">
+                  {topThreeTeams[1].teamName}
+                </h4>
+                <div className="font-mono font-extrabold text-[#4285F4] text-sm sm:text-lg">
+                  {topThreeTeams[1].finalScore} PTS
+                </div>
+                <div className="w-full h-16 sm:h-20 bg-slate-200/70 border border-slate-300 rounded-t-2xl mt-2 flex items-center justify-center font-mono font-black text-slate-500 text-xs shadow-inner">
+                  2ND PLACE
+                </div>
+              </motion.div>
+            )}
+
+            {/* Rank 1 (Gold) */}
+            {topThreeTeams[0] && (
+              <motion.div
+                initial={{ y: 30, opacity: 0, scale: 0.9 }}
+                animate={{ y: 0, opacity: 1, scale: 1 }}
+                transition={{ duration: 0.6 }}
+                className="flex flex-col items-center text-center order-2 sm:-translate-y-2"
+              >
+                <div className="relative mb-2">
+                  <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-3xl bg-gradient-to-tr from-amber-400 via-yellow-300 to-amber-500 p-0.5 shadow-[0_8px_24px_rgba(251,188,4,0.4)] flex items-center justify-center text-3xl">
+                    <div className="w-full h-full bg-white rounded-[22px] flex items-center justify-center">
+                      <Crown className="w-9 h-9 text-amber-500 animate-bounce" />
+                    </div>
+                  </div>
+                  <span className="absolute -bottom-2 bg-amber-500 text-white font-mono font-black text-[10px] sm:text-xs px-2.5 py-0.5 rounded-full shadow-md">
+                    👑 1ST
+                  </span>
+                </div>
+                <h4 className="font-black text-base sm:text-lg text-slate-900 tracking-tight truncate max-w-full px-1">
+                  {topThreeTeams[0].teamName}
+                </h4>
+                <div className="font-mono font-black text-amber-600 text-base sm:text-2xl">
+                  {topThreeTeams[0].finalScore} PTS
+                </div>
+                <div className="w-full h-24 sm:h-28 bg-gradient-to-b from-amber-100 to-amber-50 border-2 border-amber-300 rounded-t-2xl mt-2 flex flex-col items-center justify-center font-mono font-black text-amber-900 text-xs shadow-sm">
+                  <span>🏆 LEADER</span>
+                  <span className="text-[10px] text-amber-700 font-sans font-bold">1st Place</span>
+                </div>
+              </motion.div>
+            )}
+
+            {/* Rank 3 (Bronze) */}
+            {topThreeTeams[2] && (
+              <motion.div
+                initial={{ y: 20, opacity: 0 }}
+                animate={{ y: 0, opacity: 1 }}
+                transition={{ duration: 0.5, delay: 0.2 }}
+                className="flex flex-col items-center text-center order-3"
+              >
+                <div className="relative mb-2">
+                  <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-tr from-amber-600 to-amber-500 text-white shadow-md flex items-center justify-center text-2xl">
+                    🥉
+                  </div>
+                  <span className="absolute -bottom-2 bg-amber-800 text-white font-mono font-black text-[10px] px-2 py-0.5 rounded-full shadow-sm">
+                    #3
+                  </span>
+                </div>
+                <h4 className="font-black text-sm sm:text-base text-slate-900 tracking-tight truncate max-w-full px-1">
+                  {topThreeTeams[2].teamName}
+                </h4>
+                <div className="font-mono font-extrabold text-[#4285F4] text-sm sm:text-lg">
+                  {topThreeTeams[2].finalScore} PTS
+                </div>
+                <div className="w-full h-12 sm:h-16 bg-amber-700/10 border border-amber-600/30 rounded-t-2xl mt-2 flex items-center justify-center font-mono font-black text-amber-900 text-xs shadow-inner">
+                  3RD PLACE
+                </div>
+              </motion.div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Animation Control Bar & Search */}
+      <div className="p-4 rounded-3xl bg-white border border-slate-200 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
         {/* Status Indicator */}
         <div className="flex items-center gap-2.5">
           <span className="w-3 h-3 rounded-full bg-[#4285F4] animate-ping" />
@@ -257,19 +387,31 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
             {stage === 'DELTA_REVEAL' && '🎯 Step 2: Revealing newly scored round points!'}
             {stage === 'COUNTING_UP' && '⚡ Step 3: Counting up scores & stretching progress bars...'}
             {stage === 'LEAPFROG' && '🚀 Step 4: Watch teams physically swap positions & leapfrog!'}
-            {stage === 'FINAL' && '🏆 Standings finalized! Round results published.'}
+            {stage === 'FINAL' && '🏆 Standings finalized! Real-time standings published.'}
           </span>
         </div>
 
-        {/* Action Buttons */}
+        {/* Action Controls */}
         <div className="flex items-center gap-2 flex-wrap">
+          {/* Search Box */}
+          <div className="relative">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search team..."
+              className="pl-8 pr-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-sans text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-[#4285F4]"
+            />
+          </div>
+
           <button
             onClick={startAnimationSequence}
             disabled={isReplaying}
             className="btn-gdg-blue text-xs py-2 px-3.5 flex items-center gap-1.5 shadow-sm disabled:opacity-50"
           >
             <RotateCcw className={`w-3.5 h-3.5 ${isReplaying ? 'animate-spin' : ''}`} />
-            {isReplaying ? 'Animating...' : '✨ Replay Movement'}
+            {isReplaying ? 'Animating...' : '✨ Replay Race'}
           </button>
 
           {isReplaying && (
@@ -283,7 +425,7 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
 
           <button
             onClick={handleSoundToggle}
-            className="p-2 rounded-xl border border-slate-200 text-slate-500 hover:text-slate-900 hover:bg-slate-50 text-xs"
+            className="p-2 rounded-xl border border-slate-200 text-slate-500 hover:text-slate-900 hover:bg-slate-50 text-xs transition-colors"
             title={soundOn ? 'Mute sound' : 'Enable sound'}
           >
             {soundOn ? <Volume2 className="w-4 h-4 text-[#34A853]" /> : <VolumeX className="w-4 h-4 text-slate-400" />}
@@ -293,196 +435,204 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
 
       {/* Leaderboard Moving List with Tied-Rank Display & Spring Layout Animations */}
       <div className="space-y-3 relative">
-        {currentDisplayList.map((entry, index) => {
-          const rank = entry.rank;
-          const isTied = entry.isTied;
-          const isExpanded = expandedTeamId === entry.teamId;
+        {currentDisplayList.length === 0 ? (
+          <div className="p-8 rounded-3xl bg-white border border-slate-200 text-center space-y-2">
+            <Trophy className="w-8 h-8 text-slate-400 mx-auto" />
+            <h4 className="font-bold text-slate-700">No teams found</h4>
+            <p className="text-xs text-slate-400">Try adjusting your search criteria.</p>
+          </div>
+        ) : (
+          currentDisplayList.map((entry, index) => {
+            const rank = entry.rank;
+            const isTied = entry.isTied;
+            const isExpanded = expandedTeamId === entry.teamId;
 
-          const displayScore = stage === 'FINAL'
-            ? entry.finalScore
-            : (animatedScores[entry.teamId] ?? entry.prevScore);
+            const displayScore = stage === 'FINAL'
+              ? entry.finalScore
+              : (animatedScores[entry.teamId] ?? entry.prevScore);
 
-          const barPercentage = Math.min(Math.max((displayScore / maxScore) * 100, 6), 100);
-          const gradientBg = GDG_BAR_GRADIENTS[index % GDG_BAR_GRADIENTS.length];
+            const barPercentage = Math.min(Math.max((displayScore / maxScore) * 100, 6), 100);
+            const gradientBg = GDG_BAR_GRADIENTS[index % GDG_BAR_GRADIENTS.length];
 
-          // Movement relative to previous rank
-          const prevRank = prevRankMap.get(entry.teamId) || rank;
-          const rankShift = prevRank - rank;
-          const isClimbing = rankShift > 0 && (stage === 'LEAPFROG' || stage === 'FINAL');
-          const isFalling = rankShift < 0 && (stage === 'LEAPFROG' || stage === 'FINAL');
+            // Movement relative to previous rank
+            const prevRank = prevRankMap.get(entry.teamId) || rank;
+            const rankShift = prevRank - rank;
+            const isClimbing = rankShift > 0 && (stage === 'LEAPFROG' || stage === 'FINAL');
+            const isFalling = rankShift < 0 && (stage === 'LEAPFROG' || stage === 'FINAL');
 
-          return (
-            <motion.div
-              key={entry.teamId}
-              layout="position"
-              transition={{
-                layout: {
-                  type: 'spring',
-                  stiffness: 120,
-                  damping: 16,
-                  mass: 1.1
-                }
-              }}
-              style={{
-                zIndex: isClimbing ? 30 : isFalling ? 10 : 20
-              }}
-              className={`relative rounded-3xl bg-white border-2 transition-all duration-500 shadow-sm hover:shadow-md overflow-hidden ${
-                rank === 1 && (stage === 'FINAL' || stage === 'LEAPFROG')
-                  ? 'border-amber-400 ring-4 ring-amber-200/70 shadow-[0_12px_32px_rgba(251,188,4,0.3)]'
-                  : isClimbing
-                  ? 'border-emerald-400 ring-2 ring-emerald-200 shadow-lg scale-[1.01]'
-                  : rank === 2
-                  ? 'border-slate-300'
-                  : rank === 3
-                  ? 'border-amber-600/30'
-                  : 'border-slate-200'
-              }`}
-            >
-              {/* Mentimeter Animated Progress Bar Fill */}
+            return (
               <motion.div
-                className="absolute inset-y-0 left-0 pointer-events-none rounded-3xl"
-                style={{ background: gradientBg }}
-                animate={{ width: `${barPercentage}%` }}
-                transition={{ type: 'spring', stiffness: 90, damping: 15 }}
-              />
-
-              {/* Main Card Content */}
-              <div
-                onClick={() => setExpandedTeamId(isExpanded ? null : entry.teamId)}
-                className="relative z-10 p-5 flex items-center justify-between cursor-pointer select-none gap-4"
+                key={entry.teamId}
+                layout="position"
+                transition={{
+                  layout: {
+                    type: 'spring',
+                    stiffness: 120,
+                    damping: 16,
+                    mass: 1.1
+                  }
+                }}
+                style={{
+                  zIndex: isClimbing ? 30 : isFalling ? 10 : 20
+                }}
+                className={`relative rounded-3xl bg-white border-2 transition-all duration-500 shadow-sm hover:shadow-md overflow-hidden ${
+                  rank === 1 && (stage === 'FINAL' || stage === 'LEAPFROG')
+                    ? 'border-amber-400 ring-4 ring-amber-200/70 shadow-[0_12px_32px_rgba(251,188,4,0.3)]'
+                    : isClimbing
+                    ? 'border-emerald-400 ring-2 ring-emerald-200 shadow-lg scale-[1.01]'
+                    : rank === 2
+                    ? 'border-slate-300'
+                    : rank === 3
+                    ? 'border-amber-600/30'
+                    : 'border-slate-200'
+                }`}
               >
-                <div className="flex items-center gap-4 min-w-0">
-                  {getRankBadge(rank, isTied)}
+                {/* Mentimeter Animated Progress Bar Fill */}
+                <motion.div
+                  className="absolute inset-y-0 left-0 pointer-events-none rounded-3xl"
+                  style={{ background: gradientBg }}
+                  animate={{ width: `${barPercentage}%` }}
+                  transition={{ type: 'spring', stiffness: 90, damping: 15 }}
+                />
 
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-black text-xl text-slate-900 tracking-tight truncate">
-                        {entry.teamName}
-                      </span>
+                {/* Main Card Content */}
+                <div
+                  onClick={() => setExpandedTeamId(isExpanded ? null : entry.teamId)}
+                  className="relative z-10 p-5 flex items-center justify-between cursor-pointer select-none gap-4"
+                >
+                  <div className="flex items-center gap-4 min-w-0">
+                    {getRankBadge(rank, isTied)}
 
-                      {/* Shared Tie Badge */}
-                      {isTied && (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-blue-50 text-[#4285F4] border border-blue-200 text-xs font-mono font-bold">
-                          <Users2 className="w-3 h-3" /> Tied Rank #{rank} ({entry.tieCount} Teams)
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-black text-xl text-slate-900 tracking-tight truncate">
+                          {entry.teamName}
                         </span>
-                      )}
 
-                      {/* Prominent Leapfrog Movement Badges */}
-                      {(stage === 'LEAPFROG' || stage === 'FINAL') && (
-                        <>
-                          {rankShift > 0 && (
-                            <motion.span
-                              initial={{ scale: 0.6, y: 10 }}
-                              animate={{ scale: 1, y: 0 }}
-                              className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 border-2 border-emerald-300 text-xs font-mono font-black shadow-md animate-pulse"
-                            >
-                              <TrendingUp className="w-4 h-4 text-[#34A853]" /> ▲ MOVED UP +{rankShift} {rankShift === 1 ? 'RANK' : 'RANKS'}!
-                            </motion.span>
-                          )}
-                          {rankShift < 0 && (
-                            <motion.span
-                              initial={{ scale: 0.8 }}
-                              animate={{ scale: 1 }}
-                              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-xs font-mono font-bold"
-                            >
-                              <TrendingDown className="w-3.5 h-3.5 text-[#EA4335]" /> ▼ {Math.abs(rankShift)}
-                            </motion.span>
-                          )}
-                        </>
-                      )}
+                        {/* Shared Tie Badge */}
+                        {isTied && (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-blue-50 text-[#4285F4] border border-blue-200 text-xs font-mono font-bold">
+                            <Users2 className="w-3 h-3" /> Tied Rank #{rank} ({entry.tieCount} Teams)
+                          </span>
+                        )}
+
+                        {/* Prominent Leapfrog Movement Badges */}
+                        {(stage === 'LEAPFROG' || stage === 'FINAL') && (
+                          <>
+                            {rankShift > 0 && (
+                              <motion.span
+                                initial={{ scale: 0.6, y: 10 }}
+                                animate={{ scale: 1, y: 0 }}
+                                className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 border-2 border-emerald-300 text-xs font-mono font-black shadow-md animate-pulse"
+                              >
+                                <TrendingUp className="w-4 h-4 text-[#34A853]" /> ▲ MOVED UP +{rankShift} {rankShift === 1 ? 'RANK' : 'RANKS'}!
+                              </motion.span>
+                            )}
+                            {rankShift < 0 && (
+                              <motion.span
+                                initial={{ scale: 0.8 }}
+                                animate={{ scale: 1 }}
+                                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-xs font-mono font-bold"
+                              >
+                                <TrendingDown className="w-3.5 h-3.5 text-[#EA4335]" /> ▼ {Math.abs(rankShift)}
+                              </motion.span>
+                            )}
+                          </>
+                        )}
+                      </div>
+
+                      {/* Latest Round Points Delta Glow Pill */}
+                      <div className="flex items-center gap-2 mt-1">
+                        {entry.latestRoundPoints > 0 && (stage === 'DELTA_REVEAL' || stage === 'COUNTING_UP' || stage === 'LEAPFROG' || stage === 'FINAL') && (
+                          <motion.span
+                            initial={{ scale: 0.5, opacity: 0 }}
+                            animate={{ scale: 1, opacity: 1 }}
+                            className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-300 text-xs font-mono font-extrabold shadow-sm"
+                          >
+                            <Flame className="w-3.5 h-3.5 text-[#EA4335] animate-bounce" />
+                            +{entry.latestRoundPoints} PTS (Round {entry.latestRoundNumber})
+                          </motion.span>
+                        )}
+                        <span className="text-xs text-slate-400 font-mono">
+                          {entry.roundsPlayed || 0} rounds completed
+                        </span>
+                      </div>
                     </div>
+                  </div>
 
-                    {/* Latest Round Points Delta Glow Pill */}
-                    <div className="flex items-center gap-2 mt-1">
-                      {entry.latestRoundPoints > 0 && (stage === 'DELTA_REVEAL' || stage === 'COUNTING_UP' || stage === 'LEAPFROG' || stage === 'FINAL') && (
-                        <motion.span
-                          initial={{ scale: 0.5, opacity: 0 }}
-                          animate={{ scale: 1, opacity: 1 }}
-                          className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-300 text-xs font-mono font-extrabold shadow-sm"
-                        >
-                          <Flame className="w-3.5 h-3.5 text-[#EA4335] animate-bounce" />
-                          +{entry.latestRoundPoints} PTS (Round {entry.latestRoundNumber})
-                        </motion.span>
-                      )}
-                      <span className="text-xs text-slate-400 font-mono">
-                        {entry.roundsPlayed || 0} rounds completed
+                  {/* Score Number Display */}
+                  <div className="flex items-center gap-5">
+                    <div className="text-right">
+                      <motion.div
+                        key={displayScore}
+                        className={`text-3xl sm:text-4xl font-black font-mono tracking-tight ${
+                          rank === 1 ? 'text-amber-600' : 'text-[#4285F4]'
+                        }`}
+                      >
+                        {displayScore}
+                      </motion.div>
+                      <span className="text-[10px] uppercase font-mono tracking-widest text-slate-400 font-bold block">
+                        TOTAL PTS
                       </span>
                     </div>
-                  </div>
-                </div>
 
-                {/* Score Number Display */}
-                <div className="flex items-center gap-5">
-                  <div className="text-right">
-                    <motion.div
-                      key={displayScore}
-                      className={`text-3xl sm:text-4xl font-black font-mono tracking-tight ${
-                        rank === 1 ? 'text-amber-600' : 'text-[#4285F4]'
-                      }`}
+                    <button
+                      className="p-2 rounded-xl bg-slate-100/80 hover:bg-slate-200 text-slate-500 hover:text-slate-900 transition-all"
+                      title="Toggle Round History"
                     >
-                      {displayScore}
-                    </motion.div>
-                    <span className="text-[10px] uppercase font-mono tracking-widest text-slate-400 font-bold block">
-                      TOTAL PTS
-                    </span>
+                      {isExpanded ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
+                    </button>
                   </div>
-
-                  <button
-                    className="p-2 rounded-xl bg-slate-100/80 hover:bg-slate-200 text-slate-500 hover:text-slate-900 transition-all"
-                    title="Toggle Round History"
-                  >
-                    {isExpanded ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
-                  </button>
                 </div>
-              </div>
 
-              {/* Expandable Per-Round Breakdown */}
-              <AnimatePresence>
-                {isExpanded && (
-                  <motion.div
-                    initial={{ height: 0, opacity: 0 }}
-                    animate={{ height: 'auto', opacity: 1 }}
-                    exit={{ height: 0, opacity: 0 }}
-                    transition={{ duration: 0.25 }}
-                    className="relative z-10 border-t border-slate-200/80 bg-slate-50/90 p-5 space-y-3"
-                  >
-                    <div className="text-xs font-mono font-bold uppercase tracking-wider text-slate-500">
-                      ROUND BY ROUND PERFORMANCE:
-                    </div>
+                {/* Expandable Per-Round Breakdown */}
+                <AnimatePresence>
+                  {isExpanded && (
+                    <motion.div
+                      initial={{ height: 0, opacity: 0 }}
+                      animate={{ height: 'auto', opacity: 1 }}
+                      exit={{ height: 0, opacity: 0 }}
+                      transition={{ duration: 0.25 }}
+                      className="relative z-10 border-t border-slate-200/80 bg-slate-50/90 p-5 space-y-3"
+                    >
+                      <div className="text-xs font-mono font-bold uppercase tracking-wider text-slate-500">
+                        ROUND BY ROUND PERFORMANCE:
+                      </div>
 
-                    {entry.rounds && entry.rounds.length > 0 ? (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-                        {entry.rounds.map((r, rIdx) => (
-                          <div
-                            key={rIdx}
-                            className="p-3.5 rounded-2xl bg-white border border-slate-200 shadow-sm flex items-center justify-between"
-                          >
-                            <div>
-                              <span className="text-[10px] font-mono font-bold uppercase text-slate-400 block">
-                                ROUND {r.roundNumber}
-                              </span>
-                              <span className="text-sm font-extrabold text-slate-800">
-                                🎯 {r.gameName || 'Challenge'}
+                      {entry.rounds && entry.rounds.length > 0 ? (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+                          {entry.rounds.map((r, rIdx) => (
+                            <div
+                              key={rIdx}
+                              className="p-3.5 rounded-2xl bg-white border border-slate-200 shadow-sm flex items-center justify-between"
+                            >
+                              <div>
+                                <span className="text-[10px] font-mono font-bold uppercase text-slate-400 block">
+                                  ROUND {r.roundNumber}
+                                </span>
+                                <span className="text-sm font-extrabold text-slate-800">
+                                  🎯 {r.gameName || 'Challenge'}
+                                </span>
+                              </div>
+                              <span className="text-sm font-black text-[#34A853] font-mono px-3 py-1 rounded-xl bg-emerald-50 border border-emerald-200">
+                                +{r.points} PTS
                               </span>
                             </div>
-                            <span className="text-sm font-black text-[#34A853] font-mono px-3 py-1 rounded-xl bg-emerald-50 border border-emerald-200">
-                              +{r.points} PTS
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <div className="text-sm text-slate-400 italic text-center py-2">
-                        No round scores recorded yet.
-                      </div>
-                    )}
-                  </motion.div>
-                )}
-              </AnimatePresence>
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="text-sm text-slate-400 italic text-center py-2">
+                          No round scores recorded yet.
+                        </div>
+                      )}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
 
-            </motion.div>
-          );
-        })}
+              </motion.div>
+            );
+          })
+        )}
       </div>
 
     </div>

@@ -330,6 +330,13 @@ export async function getGames(req: Request, res: Response) {
 }
 
 export async function createGame(req: Request, res: Response) {
+  const event = await getActiveEvent();
+  if (event && event.status !== 'READY') {
+    return res.status(400).json({
+      error: 'Cannot add new games after the competition has started! Please reset the event in Settings if you need to reconfigure challenges.'
+    });
+  }
+
   const { gameName, icon, color } = req.body;
   if (!gameName || !gameName.trim()) {
     return res.status(400).json({ error: 'Game name is required.' });
@@ -362,6 +369,13 @@ export async function createGame(req: Request, res: Response) {
 }
 
 export async function updateGame(req: Request, res: Response) {
+  const event = await getActiveEvent();
+  if (event && event.status !== 'READY') {
+    return res.status(400).json({
+      error: 'Cannot edit or modify games after the competition has started! Please reset the event in Settings if you need to reconfigure challenges.'
+    });
+  }
+
   const { id } = req.params;
   const { gameName, icon, color, isActive } = req.body;
 
@@ -393,6 +407,13 @@ export async function updateGame(req: Request, res: Response) {
 }
 
 export async function deleteGame(req: Request, res: Response) {
+  const event = await getActiveEvent();
+  if (event && event.status !== 'READY') {
+    return res.status(400).json({
+      error: 'Cannot delete games after the competition has started! Please reset the event in Settings if you need to reconfigure challenges.'
+    });
+  }
+
   const { id } = req.params;
 
   const { count } = await supabase.from('games').select('*', { count: 'exact', head: true }).eq('is_active', 1);
