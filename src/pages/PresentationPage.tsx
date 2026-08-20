@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { Navbar } from '../components/common/Navbar';
 import { api } from '../services/api';
 import { getSocket } from '../services/socket';
 import { LeaderboardEntry } from '../types';
@@ -56,33 +57,37 @@ export const PresentationPage: React.FC = () => {
   const maxScore = Math.max(...leaderboard.map(e => e.totalScore), 100);
 
   return (
-    <div className="min-h-screen bg-transparent text-slate-900 p-6 sm:p-10 flex flex-col justify-between select-none">
+    <div className="min-h-screen flex flex-col bg-transparent text-slate-900 select-none">
+      <Navbar eventStatus={eventData?.status} currentRoundNumber={stats.currentRoundNumber} />
       
-      {/* Presentation Top Header */}
-      <header className="flex items-center justify-between border-b border-slate-200 pb-5 max-w-6xl w-full mx-auto">
-        <div className="flex items-center gap-4">
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-[#4285F4] via-[#EA4335] to-[#FBBC04] p-[2px] shadow-sm">
-            <div className="w-full h-full bg-white rounded-[14px] flex items-center justify-center">
-              <Disc className="w-6 h-6 text-[#4285F4] animate-spin-slow" />
+      {/* Main Presentation Container */}
+      <div className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-8 py-6 flex flex-col justify-between">
+        
+        {/* Presentation Top Header Bar */}
+        <header className="flex items-center justify-between border-b border-slate-200 pb-4 w-full">
+          <div className="flex items-center gap-3 sm:gap-4">
+            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-[#4285F4] via-[#EA4335] to-[#FBBC04] p-[2px] shadow-sm flex-shrink-0">
+              <div className="w-full h-full bg-white rounded-[12px] sm:rounded-[14px] flex items-center justify-center">
+                <Disc className="w-5 h-5 sm:w-6 sm:h-6 text-[#4285F4] animate-spin-slow" />
+              </div>
+            </div>
+            <div>
+              <h1 className="text-xl sm:text-3xl font-black tracking-tight text-slate-900 font-sans">
+                GDG <span className="text-[#4285F4]">CTRL</span><span className="text-[#EA4335]">+</span><span className="text-[#FBBC04]">SPIN</span>
+              </h1>
+              <span className="text-[10px] sm:text-xs uppercase font-mono tracking-widest text-slate-400 font-bold block">
+                LIVE PRESENTATION & DISPLAY BOARD
+              </span>
             </div>
           </div>
-          <div>
-            <h1 className="text-3xl font-black tracking-tight text-slate-900 font-sans">
-              GDG <span className="text-[#4285F4]">CTRL</span><span className="text-[#EA4335]">+</span><span className="text-[#FBBC04]">SPIN</span>
-            </h1>
-            <span className="text-xs uppercase font-mono tracking-widest text-slate-400 font-bold">
-              LIVE PRESENTATION BOARD
+
+          {/* Round Badge */}
+          <div className="flex items-center gap-2 sm:gap-3">
+            <span className="px-3 sm:px-5 py-1.5 sm:py-2 rounded-2xl bg-white border border-slate-200 text-[#4285F4] text-sm sm:text-lg font-black font-mono shadow-sm">
+              ROUND {stats.currentRoundNumber}
             </span>
           </div>
-        </div>
-
-        {/* Round Badge */}
-        <div className="flex items-center gap-3">
-          <span className="px-5 py-2 rounded-2xl bg-white border border-slate-200 text-[#4285F4] text-lg font-black font-mono shadow-sm">
-            ROUND {stats.currentRoundNumber}
-          </span>
-        </div>
-      </header>
+        </header>
 
       {/* Main Display Body */}
       <main className="flex-1 my-6 flex flex-col items-center justify-center max-w-5xl w-full mx-auto">
@@ -170,7 +175,8 @@ export const PresentationPage: React.FC = () => {
             </div>
           </div>
         )}
-      </main>
+        </main>
+      </div>
 
     </div>
   );
