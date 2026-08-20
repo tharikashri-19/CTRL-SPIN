@@ -25,7 +25,13 @@ import {
 
 export const MemberTeamPage: React.FC = () => {
   const [teams, setTeams] = useState<Team[]>([]);
-  const [selectedTeamId, setSelectedTeamId] = useState<number | null>(null);
+  const [selectedTeamId, setSelectedTeamId] = useState<number | null>(() => {
+    const saved = localStorage.getItem('ctrl_spin_member_team_id');
+    return saved ? parseInt(saved, 10) : null;
+  });
+  const selectedTeamRef = React.useRef<number | null>(selectedTeamId);
+  selectedTeamRef.current = selectedTeamId;
+
   const [currentRoundNumber, setCurrentRoundNumber] = useState<number>(1);
   const [activeRoundData, setActiveRoundData] = useState<any | null>(null);
   const [eventStatus, setEventStatus] = useState<string>('READY');
@@ -35,9 +41,9 @@ export const MemberTeamPage: React.FC = () => {
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const fetchMemberData = async () => {
+  const fetchMemberData = async (initial = false) => {
     try {
-      setLoading(true);
+      if (initial) setLoading(true);
       const [teamsData, roundData, eventData, lbData] = await Promise.all([
         api.getTeams(),
         api.getCurrentRound(),
@@ -56,10 +62,19 @@ export const MemberTeamPage: React.FC = () => {
         setCurrentRoundNumber(eventData.stats.currentRoundNumber);
       }
 
-      const teamToSelect = selectedTeamId || (teamsData.length > 0 ? teamsData[0].id : null);
+      // Check current selected team
+      let teamToSelect = selectedTeamRef.current;
+      const isValidSelected = teamToSelect && teamsData.some((t: any) => t.id === teamToSelect);
+
+      if (!isValidSelected) {
+        teamToSelect = teamsData.length > 0 ? teamsData[0].id : null;
+      }
+
       if (teamToSelect) {
         setSelectedTeamId(teamToSelect);
-        loadTeamAssignmentAndHistory(teamToSelect, roundData);
+        selectedTeamRef.current = teamToSelect;
+        localStorage.setItem('ctrl_spin_member_team_id', String(teamToSelect));
+        await loadTeamAssignmentAndHistory(teamToSelect, roundData);
       }
     } catch (e) {
       console.error('Failed to load member data:', e);
@@ -108,40 +123,47 @@ export const MemberTeamPage: React.FC = () => {
   };
 
   useEffect(() => {
-    fetchMemberData();
+    fetchMemberData(true);
 
     const socket = getSocket();
     const refresh = () => {
-      if (selectedTeamId) {
-        loadTeamAssignmentAndHistory(selectedTeamId);
+      const curTeam = selectedTeamRef.current;
+      if (curTeam) {
+        loadTeamAssignmentAndHistory(curTeam);
       } else {
-        fetchMemberData();
+        fetchMemberData(false);
       }
+    };
+
+    const handleGlobalEvent = () => {
+      fetchMemberData(false);
     };
 
     socket.on('TEAM_SPUN', refresh);
     socket.on('SCORE_SAVED', refresh);
-    socket.on('ROUND_STARTED', fetchMemberData);
+    socket.on('ROUND_STARTED', handleGlobalEvent);
     socket.on('ROUND_STOPPED', refresh);
     socket.on('ROUND_SUBMITTED', refresh);
-    socket.on('EVENT_UPDATED', fetchMemberData);
-    socket.on('EVENT_ENDED', fetchMemberData);
-    socket.on('EVENT_RESET', fetchMemberData);
+    socket.on('EVENT_UPDATED', handleGlobalEvent);
+    socket.on('EVENT_ENDED', handleGlobalEvent);
+    socket.on('EVENT_RESET', handleGlobalEvent);
 
     return () => {
       socket.off('TEAM_SPUN', refresh);
       socket.off('SCORE_SAVED', refresh);
-      socket.off('ROUND_STARTED', fetchMemberData);
+      socket.off('ROUND_STARTED', handleGlobalEvent);
       socket.off('ROUND_STOPPED', refresh);
       socket.off('ROUND_SUBMITTED', refresh);
-      socket.off('EVENT_UPDATED', fetchMemberData);
-      socket.off('EVENT_ENDED', fetchMemberData);
-      socket.off('EVENT_RESET', fetchMemberData);
+      socket.off('EVENT_UPDATED', handleGlobalEvent);
+      socket.off('EVENT_ENDED', handleGlobalEvent);
+      socket.off('EVENT_RESET', handleGlobalEvent);
     };
-  }, [selectedTeamId]);
+  }, []);
 
   const handleTeamChange = (teamId: number) => {
     setSelectedTeamId(teamId);
+    selectedTeamRef.current = teamId;
+    localStorage.setItem('ctrl_spin_member_team_id', String(teamId));
     loadTeamAssignmentAndHistory(teamId);
   };
 
@@ -362,6 +384,7 @@ export const MemberTeamPage: React.FC = () => {
                 const isSelected = t.id === selectedTeamId;
                 return (
                   <button
+                    type="button"
                     key={t.id}
                     onClick={() => handleTeamChange(t.id)}
                     className={`px-3.5 py-1.5 rounded-xl font-bold text-xs transition-all duration-200 shadow-sm flex items-center gap-1.5 ${
