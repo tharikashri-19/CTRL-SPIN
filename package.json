@@ -51,5 +51,10 @@
   "optionalDependencies": {
     "@esbuild/linux-x64": "^0.28.2",
     "@rollup/rollup-linux-x64-gnu": "^4.62.5"
+  },
+  "allowScripts": {
+    "esbuild": true,
+    "@esbuild/linux-x64": true,
+    "@rollup/rollup-linux-x64-gnu": true
   }
 }

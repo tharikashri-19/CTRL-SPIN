@@ -1,5 +1,6 @@
 {
   "version": 2,
+  "installCommand": "npm install && chmod -R +x node_modules/.bin",
   "buildCommand": "vite build",
   "outputDirectory": "dist",
   "rewrites": [
