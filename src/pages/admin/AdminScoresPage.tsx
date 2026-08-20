@@ -16,7 +16,8 @@ import {
   ArrowRight,
   Info,
   CheckCircle2,
-  Disc
+  Disc,
+  Target
 } from 'lucide-react';
 
 export const AdminScoresPage: React.FC = () => {
@@ -99,7 +100,7 @@ export const AdminScoresPage: React.FC = () => {
 
       await api.saveScore(currentRoundData.activeRound.id, teamId, points);
 
-      setSuccessMsg(`✅ Marks (${points} PTS) successfully entered and locked!`);
+      setSuccessMsg(`Marks (${points} PTS) successfully entered and locked!`);
       setTimeout(() => setSuccessMsg(null), 3000);
       fetchRoundScores();
     } catch (err: any) {
@@ -197,7 +198,7 @@ export const AdminScoresPage: React.FC = () => {
             <div className="flex items-center gap-2.5">
               <Info className="w-4 h-4 text-[#4285F4] flex-shrink-0" />
               <span>
-                <strong>Validation Enforced:</strong> Teams <strong>must spin and be assigned on the wheel</strong> before marks can be entered. Once saved, marks are <strong>permanently locked 🔒</strong>.
+                <strong>Validation Enforced:</strong> Teams <strong>must spin and be assigned on the wheel</strong> before marks can be entered. Once saved, marks are <strong>permanently locked</strong>.
               </span>
             </div>
 
@@ -258,13 +259,13 @@ export const AdminScoresPage: React.FC = () => {
                           )}
                           {!hasAssignment && !isLocked && (
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 text-[10px] font-mono font-bold">
-                              ⚠️ Unassigned
+                              <AlertCircle className="w-3 h-3 text-amber-700" /> Unassigned
                             </span>
                           )}
                         </div>
                         <span className="text-xs font-mono text-slate-400 block mt-0.5">
                           {hasAssignment ? (
-                            <span>Challenge: <strong className="text-slate-800">🎯 {assignment.game_name}</strong></span>
+                            <span className="flex items-center gap-1">Challenge: <Target className="w-3.5 h-3.5 text-[#4285F4]" /> <strong className="text-slate-800">{assignment.game_name}</strong></span>
                           ) : (
                             <span className="text-amber-600 font-medium">Challenge: Wheel Spin Required Before Scoring</span>
                           )}

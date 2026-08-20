@@ -3,7 +3,7 @@ import { Navbar } from '../../components/common/Navbar';
 import { AdminSidebar } from '../../components/admin/AdminSidebar';
 import { api } from '../../services/api';
 import { Team } from '../../types';
-import { Users, Plus, Edit2, Trash2, History, Search, X, Check, Award } from 'lucide-react';
+import { Users, Plus, Edit2, Trash2, History, Search, X, Check, Award, Target } from 'lucide-react';
 
 export const AdminTeamsPage: React.FC = () => {
   const [teams, setTeams] = useState<Team[]>([]);
@@ -236,8 +236,8 @@ export const AdminTeamsPage: React.FC = () => {
                           <span className="text-xs font-mono uppercase text-slate-400 font-bold block">
                             ROUND {h.roundNumber}
                           </span>
-                          <span className="font-bold text-slate-800">
-                            🎯 {h.gameName || 'Unassigned'}
+                          <span className="font-bold text-slate-800 flex items-center gap-1.5">
+                            <Target className="w-3.5 h-3.5 text-[#4285F4]" /> {h.gameName || 'Unassigned'}
                           </span>
                         </div>
                         <span className="font-mono font-extrabold text-[#34A853] bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-lg">

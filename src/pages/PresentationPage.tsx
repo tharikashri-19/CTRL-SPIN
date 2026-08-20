@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { api } from '../services/api';
 import { getSocket } from '../services/socket';
 import { LeaderboardEntry } from '../types';
-import { Disc, Trophy, Crown, Sparkles, Activity, TrendingUp, TrendingDown, Minus } from 'lucide-react';
+import { Disc, Trophy, Crown, Sparkles, Activity, TrendingUp, TrendingDown, Minus, Medal } from 'lucide-react';
 import confetti from 'canvas-confetti';
 
 const GDG_BAR_GRADIENTS = [
@@ -90,7 +90,7 @@ export const PresentationPage: React.FC = () => {
           /* Final Winner View for Projector */
           <div className="text-center space-y-6 max-w-3xl">
             <div className="inline-flex items-center gap-2 px-6 py-2 rounded-full bg-amber-50 border border-amber-300 text-amber-800 text-sm font-extrabold tracking-widest uppercase shadow-sm">
-              🏆 ULTIMATE CHAMPION ANNOUNCEMENT 🏆
+              <Trophy className="w-4 h-4 text-[#FBBC04]" /> ULTIMATE CHAMPION ANNOUNCEMENT <Trophy className="w-4 h-4 text-[#FBBC04]" />
             </div>
             <h2 className="text-6xl sm:text-8xl font-black text-slate-900 tracking-tight">
               {winner.teamName}
@@ -140,7 +140,15 @@ export const PresentationPage: React.FC = () => {
                         <span className={`w-10 h-10 rounded-2xl flex items-center justify-center font-black text-lg ${
                           rank === 1 ? 'bg-amber-100 text-amber-800 border border-amber-300' : 'bg-slate-100 text-slate-700'
                         }`}>
-                          {rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : `#${rank}`}
+                          {rank === 1 ? (
+                            <Crown className="w-5 h-5 text-amber-600" />
+                          ) : rank === 2 ? (
+                            <Medal className="w-5 h-5 text-slate-600" />
+                          ) : rank === 3 ? (
+                            <Medal className="w-5 h-5 text-amber-700" />
+                          ) : (
+                            `#${rank}`
+                          )}
                         </span>
                         <span className="font-black text-2xl text-slate-900 tracking-tight">
                           {entry.teamName}

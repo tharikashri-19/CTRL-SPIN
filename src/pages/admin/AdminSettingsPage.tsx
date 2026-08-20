@@ -55,7 +55,7 @@ export const AdminSettingsPage: React.FC = () => {
   const handleResetEvent = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (resetPassword.trim() !== ROUND_CONTROL_PIN) {
-      setResetError('❌ Invalid Round Control Password. Access denied.');
+      setResetError('Invalid Round Control Password. Access denied.');
       return;
     }
 
@@ -64,7 +64,7 @@ export const AdminSettingsPage: React.FC = () => {
       setShowResetModal(false);
       setResetPassword('');
       setResetError(null);
-      setMessage('✅ Event test data successfully reset and cleared.');
+      setMessage('Event test data successfully reset and cleared.');
       setTimeout(() => setMessage(null), 4000);
       fetchSettings();
     } catch (err: any) {

@@ -85,6 +85,7 @@ export interface LeaderboardEntry {
   teamName: string;
   totalScore: number;
   roundsPlayed: number;
+  rank?: number;
   rounds?: RoundHistoryItem[];
 }
 

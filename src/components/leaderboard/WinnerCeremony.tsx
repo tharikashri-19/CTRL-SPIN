@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { LeaderboardEntry } from '../../types';
-import { Trophy, Crown, Sparkles, Award, Star, Users2 } from 'lucide-react';
+import { Trophy, Crown, Sparkles, Award, Star, Users2, Medal } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { soundFx } from '../../services/sound';
 
@@ -57,8 +57,10 @@ export const WinnerCeremony: React.FC<WinnerCeremonyProps> = ({ leaderboard }) =
           OFFICIAL CHAMPIONSHIP FINALE
           <Sparkles className="w-4 h-4 text-[#FBBC04] animate-spin-slow" />
         </div>
-        <h1 className="text-4xl sm:text-6xl font-black tracking-tight text-slate-900 font-sans">
-          🏆 CTRL+SPIN CHAMPIONS 🏆
+        <h1 className="text-4xl sm:text-6xl font-black tracking-tight text-slate-900 font-sans flex items-center justify-center gap-3">
+          <Trophy className="w-9 h-9 sm:w-12 sm:h-12 text-[#FBBC04]" />
+          CTRL+SPIN CHAMPIONS
+          <Trophy className="w-9 h-9 sm:w-12 sm:h-12 text-[#FBBC04]" />
         </h1>
         <p className="text-slate-500 text-base font-sans">
           The competition has officially concluded! Congratulations to all participants.
@@ -107,7 +109,15 @@ export const WinnerCeremony: React.FC<WinnerCeremonyProps> = ({ leaderboard }) =
                 isFirst ? 'border-amber-300 ring-2 ring-amber-200/50 shadow-md sm:-translate-y-2' : 'border-slate-200'
               }`}
             >
-              <span className="text-4xl mb-1">{isFirst ? '🥇' : idx === 1 ? '🥈' : '🥉'}</span>
+              <div className="mb-2">
+                {isFirst ? (
+                  <Crown className="w-10 h-10 text-amber-500" />
+                ) : idx === 1 ? (
+                  <Medal className="w-10 h-10 text-slate-400" />
+                ) : (
+                  <Medal className="w-10 h-10 text-amber-700" />
+                )}
+              </div>
               <span className="text-xs font-bold text-slate-400 uppercase font-mono">
                 {isFirst ? '1st Place Champion' : idx === 1 ? '2nd Place' : '3rd Place'}
               </span>

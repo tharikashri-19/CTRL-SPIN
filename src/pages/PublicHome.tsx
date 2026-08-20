@@ -49,7 +49,7 @@ export const PublicHome: React.FC = () => {
       return (
         <div className="p-8 rounded-3xl bg-gradient-to-r from-amber-500/10 via-yellow-500/20 to-amber-500/10 border-2 border-amber-300 text-center space-y-4 shadow-card-soft">
           <div className="inline-flex items-center gap-2 px-4 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-bold uppercase tracking-widest">
-            🏆 EVENT COMPLETED
+            <Trophy className="w-4 h-4 text-[#FBBC04]" /> EVENT COMPLETED
           </div>
           <h2 className="text-3xl sm:text-5xl font-black text-slate-900">
             CTRL+SPIN FINAL RESULTS
@@ -97,7 +97,7 @@ export const PublicHome: React.FC = () => {
     return (
       <div className="p-8 rounded-3xl glass-panel text-center space-y-4">
         <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-slate-200 text-slate-700 text-xs font-bold uppercase tracking-widest">
-          ● PRE-EVENT WAITING ROOM
+          <span className="w-2 h-2 rounded-full bg-slate-500" /> PRE-EVENT WAITING ROOM
         </div>
         <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-900">
           EVENT STARTING SOON

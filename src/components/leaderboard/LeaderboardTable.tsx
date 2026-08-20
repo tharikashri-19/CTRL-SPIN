@@ -19,7 +19,10 @@ import {
   Search,
   Zap,
   Medal,
-  Award
+  Award,
+  Target,
+  Rocket,
+  Clock
 } from 'lucide-react';
 import { soundFx, isSoundEnabled, toggleSound } from '../../services/sound';
 
@@ -238,7 +241,7 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
     if (rank === 2) {
       return (
         <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-slate-200 via-slate-100 to-slate-50 text-slate-800 font-black flex flex-col items-center justify-center shadow-sm border border-slate-300">
-          <span className="text-xl">🥈</span>
+          <Medal className="w-6 h-6 text-slate-600" />
           {isTied && <span className="text-[8px] font-mono font-black text-slate-600 uppercase -mt-1">TIE #2</span>}
         </div>
       );
@@ -246,7 +249,7 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
     if (rank === 3) {
       return (
         <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-amber-600 to-amber-500 text-white font-black flex flex-col items-center justify-center shadow-sm border border-amber-400">
-          <span className="text-xl">🥉</span>
+          <Medal className="w-6 h-6 text-amber-100" />
           {isTied && <span className="text-[8px] font-mono font-black text-amber-100 uppercase -mt-1">TIE #3</span>}
         </div>
       );
@@ -297,8 +300,8 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
                 className="flex flex-col items-center text-center order-1"
               >
                 <div className="relative mb-2">
-                  <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-tr from-slate-200 to-slate-100 border border-slate-300 shadow-md flex items-center justify-center text-2xl">
-                    🥈
+                  <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-tr from-slate-200 to-slate-100 border border-slate-300 shadow-md flex items-center justify-center">
+                    <Medal className="w-8 h-8 text-slate-600" />
                   </div>
                   <span className="absolute -bottom-2 bg-slate-700 text-white font-mono font-black text-[10px] px-2 py-0.5 rounded-full shadow-sm">
                     #2
@@ -330,8 +333,8 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
                       <Crown className="w-9 h-9 text-amber-500 animate-bounce" />
                     </div>
                   </div>
-                  <span className="absolute -bottom-2 bg-amber-500 text-white font-mono font-black text-[10px] sm:text-xs px-2.5 py-0.5 rounded-full shadow-md">
-                    👑 1ST
+                  <span className="absolute -bottom-2 bg-amber-500 text-white font-mono font-black text-[10px] sm:text-xs px-2.5 py-0.5 rounded-full shadow-md flex items-center gap-1">
+                    <Crown className="w-3 h-3 text-white" /> 1ST
                   </span>
                 </div>
                 <h4 className="font-black text-base sm:text-lg text-slate-900 tracking-tight truncate max-w-full px-1">
@@ -341,7 +344,7 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
                   {topThreeTeams[0].finalScore} PTS
                 </div>
                 <div className="w-full h-24 sm:h-28 bg-gradient-to-b from-amber-100 to-amber-50 border-2 border-amber-300 rounded-t-2xl mt-2 flex flex-col items-center justify-center font-mono font-black text-amber-900 text-xs shadow-sm">
-                  <span>🏆 LEADER</span>
+                  <span className="flex items-center gap-1.5"><Trophy className="w-4 h-4 text-amber-900" /> LEADER</span>
                   <span className="text-[10px] text-amber-700 font-sans font-bold">1st Place</span>
                 </div>
               </motion.div>
@@ -356,8 +359,8 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
                 className="flex flex-col items-center text-center order-3"
               >
                 <div className="relative mb-2">
-                  <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-tr from-amber-600 to-amber-500 text-white shadow-md flex items-center justify-center text-2xl">
-                    🥉
+                  <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-tr from-amber-600 to-amber-500 text-white shadow-md flex items-center justify-center">
+                    <Medal className="w-8 h-8 text-amber-100" />
                   </div>
                   <span className="absolute -bottom-2 bg-amber-800 text-white font-mono font-black text-[10px] px-2 py-0.5 rounded-full shadow-sm">
                     #3
@@ -383,12 +386,12 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
         {/* Status Indicator */}
         <div className="flex items-center gap-2.5">
           <span className="w-3 h-3 rounded-full bg-[#4285F4] animate-ping" />
-          <span className="text-xs font-mono font-bold text-slate-700">
-            {stage === 'BEFORE' && '⏳ Step 1: Loading previous standings baseline...'}
-            {stage === 'DELTA_REVEAL' && '🎯 Step 2: Revealing newly scored round points!'}
-            {stage === 'COUNTING_UP' && '⚡ Step 3: Counting up scores & stretching progress bars...'}
-            {stage === 'LEAPFROG' && '🚀 Step 4: Teams gliding and leapfrogging into new ranks!'}
-            {stage === 'FINAL' && '🏆 Standings finalized! Real-time standings published.'}
+          <span className="text-xs font-mono font-bold text-slate-700 flex items-center gap-1.5">
+            {stage === 'BEFORE' && <><Clock className="w-3.5 h-3.5 text-slate-500" /> Step 1: Loading previous standings baseline...</>}
+            {stage === 'DELTA_REVEAL' && <><Target className="w-3.5 h-3.5 text-[#EA4335]" /> Step 2: Revealing newly scored round points!</>}
+            {stage === 'COUNTING_UP' && <><Zap className="w-3.5 h-3.5 text-[#FBBC04]" /> Step 3: Counting up scores & stretching progress bars...</>}
+            {stage === 'LEAPFROG' && <><Rocket className="w-3.5 h-3.5 text-[#4285F4]" /> Step 4: Teams gliding and leapfrogging into new ranks!</>}
+            {stage === 'FINAL' && <><Trophy className="w-3.5 h-3.5 text-[#FBBC04]" /> Standings finalized! Real-time standings published.</>}
           </span>
         </div>
 
@@ -412,7 +415,8 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
             className="btn-gdg-blue text-xs py-2 px-3.5 flex items-center gap-1.5 shadow-sm disabled:opacity-50"
           >
             <RotateCcw className={`w-3.5 h-3.5 ${isReplaying ? 'animate-spin' : ''}`} />
-            {isReplaying ? 'Animating...' : '✨ Replay Race'}
+            <Sparkles className="w-3.5 h-3.5 text-yellow-300" />
+            {isReplaying ? 'Animating...' : 'Replay Race'}
           </button>
 
           {isReplaying && (
@@ -632,8 +636,8 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
                                 <span className="text-[10px] font-mono font-bold uppercase text-slate-400 block">
                                   ROUND {r.roundNumber}
                                 </span>
-                                <span className="text-sm font-extrabold text-slate-800">
-                                  🎯 {r.gameName || 'Challenge'}
+                                <span className="text-sm font-extrabold text-slate-800 flex items-center gap-1.5">
+                                  <Target className="w-4 h-4 text-[#4285F4]" /> {r.gameName || 'Challenge'}
                                 </span>
                               </div>
                               <span className="text-sm font-black text-[#34A853] font-mono px-3 py-1 rounded-xl bg-emerald-50 border border-emerald-200">

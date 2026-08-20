@@ -38,13 +38,13 @@ export const Navbar: React.FC<NavbarProps> = ({ eventStatus = 'LIVE', currentRou
       case 'EVENT_ENDED':
         return (
           <span className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full bg-[#FBBC04]/20 border border-[#FBBC04]/40 text-amber-700 text-[11px] sm:text-xs font-bold tracking-wider whitespace-nowrap">
-            🏆 FINALE
+            <Trophy className="w-3.5 h-3.5 text-amber-600" /> FINALE
           </span>
         );
       default:
         return (
           <span className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full bg-slate-200 border border-slate-300 text-slate-600 text-[11px] sm:text-xs font-semibold whitespace-nowrap">
-            ● {eventStatus || 'READY'}
+            <span className="w-1.5 h-1.5 rounded-full bg-slate-400" /> {eventStatus || 'READY'}
           </span>
         );
     }

@@ -25,7 +25,10 @@ import {
   KeyRound,
   Eye,
   EyeOff,
-  Unlock
+  Unlock,
+  Target,
+  Rocket,
+  Check
 } from 'lucide-react';
 
 const ROUND_CONTROL_PIN = 'nammathan';
@@ -105,7 +108,7 @@ export const AdminRoundPage: React.FC = () => {
       setIsAuthorized(true);
       setPinError(null);
     } else {
-      setPinError('❌ Invalid Round Control Password. Access denied.');
+      setPinError('Invalid Round Control Password. Access denied.');
     }
   };
 
@@ -131,7 +134,7 @@ export const AdminRoundPage: React.FC = () => {
     try {
       setErrorMsg(null);
       await api.startEvent();
-      setSuccessMsg('🚀 Event is now LIVE! You can now start Round 1.');
+      setSuccessMsg('Event is now LIVE! You can now start Round 1.');
       setTimeout(() => setSuccessMsg(null), 4000);
       fetchRoundData();
     } catch (err: any) {
@@ -187,7 +190,7 @@ export const AdminRoundPage: React.FC = () => {
       setTotalRounds(totalRoundsInput);
 
       await api.updateSettings({ totalRounds: totalRoundsInput });
-      setSuccessMsg(`✅ Total planned rounds successfully updated to ${totalRoundsInput} rounds.`);
+      setSuccessMsg(`Total planned rounds successfully updated to ${totalRoundsInput} rounds.`);
       setTimeout(() => setSuccessMsg(null), 3000);
       fetchRoundData();
     } catch (err: any) {
@@ -335,8 +338,25 @@ export const AdminRoundPage: React.FC = () => {
                   </button>
                 )}
 
-                {/* 2. Start Next Round button (Only visible once event has begun / is LIVE) */}
-                {eventStatus !== 'READY' && (
+                {/* 2. When All Planned Rounds are Completed (e.g. 3 of 3 scored) -> Show Completed Badge & End Event Action */}
+                {eventStatus !== 'READY' && activeRound && activeRound.round_number >= totalRounds && allTeamsScored && (
+                  <div className="flex items-center gap-2">
+                    <span className="px-3.5 py-2 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-800 font-black text-xs font-mono flex items-center gap-1.5 shadow-sm">
+                      <CheckCircle className="w-4 h-4 text-[#34A853]" />
+                      ALL {totalRounds} OF {totalRounds} ROUNDS COMPLETED
+                    </span>
+                    <button
+                      onClick={() => setShowEndEventModal(true)}
+                      className="bg-[#EA4335] hover:bg-[#d93025] text-white font-black text-xs py-2.5 px-5 rounded-xl flex items-center gap-2 shadow-md hover:scale-105 active:scale-95 transition-all animate-pulse"
+                    >
+                      <Trophy className="w-4 h-4 text-yellow-300" />
+                      FINALIZE & END EVENT
+                    </button>
+                  </div>
+                )}
+
+                {/* 3. Start Next Round button (Only shown if there are remaining planned rounds) */}
+                {eventStatus !== 'READY' && (!activeRound || (activeRound.round_number < totalRounds)) && (
                   <button
                     onClick={() => {
                       if (!activeRound) {
@@ -344,7 +364,7 @@ export const AdminRoundPage: React.FC = () => {
                         return;
                       }
                       if (!allTeamsScored) {
-                        setErrorMsg(`⚠️ Cannot start next round! Marks must be entered for all ${allTeams.length} teams first (${scores.length} of ${allTeams.length} scored).`);
+                        setErrorMsg(`Cannot start next round! Marks must be entered for all ${allTeams.length} teams first (${scores.length} of ${allTeams.length} scored).`);
                         return;
                       }
                       setShowNewRoundModal(true);
@@ -362,8 +382,8 @@ export const AdminRoundPage: React.FC = () => {
                   </button>
                 )}
 
-                {/* 3. End Event (Only shown after competition has started) */}
-                {eventStatus !== 'READY' && (
+                {/* 4. End Event (Shown before all rounds complete if admin wants to finish early) */}
+                {eventStatus !== 'READY' && (!activeRound || activeRound.round_number < totalRounds || !allTeamsScored) && (
                   <button
                     onClick={() => setShowEndEventModal(true)}
                     className="btn-gdg-red text-xs py-2.5 px-4 flex items-center gap-1.5"
@@ -398,7 +418,7 @@ export const AdminRoundPage: React.FC = () => {
             <div className="p-4 rounded-2xl bg-blue-50 border border-blue-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-xl bg-blue-100 text-[#4285F4] flex items-center justify-center font-bold">
-                  🚀
+                  <Rocket className="w-5 h-5 text-[#4285F4]" />
                 </div>
                 <div>
                   <h4 className="font-extrabold text-slate-900 text-sm">
@@ -421,8 +441,8 @@ export const AdminRoundPage: React.FC = () => {
           {/* Total Planned Rounds Config Card (Immediate Real-Time Update) */}
           <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <div className="w-11 h-11 rounded-2xl bg-blue-50 text-[#4285F4] flex items-center justify-center font-black text-xl">
-                🎯
+              <div className="w-11 h-11 rounded-2xl bg-blue-50 text-[#4285F4] flex items-center justify-center">
+                <Target className="w-6 h-6 text-[#4285F4]" />
               </div>
               <div>
                 <h4 className="font-extrabold text-slate-900 text-base">
@@ -497,12 +517,12 @@ export const AdminRoundPage: React.FC = () => {
               <div className="flex items-center justify-between">
                 <span className="text-xs font-mono uppercase font-bold text-slate-400">MARKS ENTERED</span>
                 {allTeamsScored ? (
-                  <span className="text-[10px] font-mono font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                    ✓ All Scored
+                  <span className="text-[10px] font-mono font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200 flex items-center gap-1">
+                    <Check className="w-3 h-3 text-[#34A853]" /> All Scored
                   </span>
                 ) : (
-                  <span className="text-[10px] font-mono font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
-                    ⚠️ {allTeams.length - scores.length} Pending
+                  <span className="text-[10px] font-mono font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200 flex items-center gap-1">
+                    <AlertCircle className="w-3 h-3 text-amber-700" /> {allTeams.length - scores.length} Pending
                   </span>
                 )}
               </div>
@@ -533,6 +553,32 @@ export const AdminRoundPage: React.FC = () => {
               >
                 <Edit3 className="w-3.5 h-3.5" /> ENTER REMAINING MARKS
               </Link>
+            </div>
+          )}
+
+          {/* All Rounds Completed Celebration Notice */}
+          {activeRound && allTeamsScored && activeRound.round_number >= totalRounds && (
+            <div className="p-5 rounded-2xl bg-emerald-50 border-2 border-emerald-300 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm">
+              <div className="flex items-center gap-3">
+                <div className="w-12 h-12 rounded-2xl bg-emerald-100 text-[#34A853] flex items-center justify-center flex-shrink-0">
+                  <Trophy className="w-6 h-6 text-[#34A853]" />
+                </div>
+                <div>
+                  <span className="font-black text-emerald-950 text-base block">
+                    All {totalRounds} Planned Rounds Successfully Completed!
+                  </span>
+                  <span className="text-xs text-emerald-800">
+                    All teams have completed their challenges and marks are permanently locked. Click <strong>FINALIZE & END EVENT</strong> to crown the champions on the live leaderboard.
+                  </span>
+                </div>
+              </div>
+
+              <button
+                onClick={() => setShowEndEventModal(true)}
+                className="bg-[#EA4335] hover:bg-[#d93025] text-white font-black text-xs py-3 px-6 rounded-xl flex items-center justify-center gap-2 shadow-md hover:scale-105 transition-all whitespace-nowrap"
+              >
+                <Trophy className="w-4 h-4 text-yellow-300" /> FINALIZE & END EVENT
+              </button>
             </div>
           )}
 
@@ -572,12 +618,12 @@ export const AdminRoundPage: React.FC = () => {
                       <div>
                         <h4 className="font-extrabold text-base text-slate-900">{team.team_name}</h4>
                         <div className="flex items-center gap-3 text-xs font-mono text-slate-400">
-                          <span>
-                            Game: {assignment ? <strong className="text-slate-800">{assignment.game_name}</strong> : <span className="text-amber-600 font-bold">⚠️ Unassigned (Spin Required)</span>}
+                          <span className="flex items-center gap-1">
+                            Game: {assignment ? <><Target className="w-3.5 h-3.5 text-[#4285F4]" /> <strong className="text-slate-800">{assignment.game_name}</strong></> : <span className="text-amber-600 font-bold flex items-center gap-1"><AlertCircle className="w-3 h-3 text-amber-600" /> Unassigned (Spin Required)</span>}
                           </span>
                           <span>·</span>
-                          <span>
-                            Marks: {score ? <strong className="text-[#34A853]">+{score.points} PTS (Locked 🔒)</strong> : <span className="text-amber-600 font-bold">⚠️ Pending</span>}
+                          <span className="flex items-center gap-1">
+                            Marks: {score ? <strong className="text-[#34A853]">+{score.points} PTS (Locked)</strong> : <span className="text-amber-600 font-bold flex items-center gap-1"><AlertCircle className="w-3 h-3 text-amber-600" /> Pending</span>}
                           </span>
                         </div>
                       </div>
@@ -592,8 +638,8 @@ export const AdminRoundPage: React.FC = () => {
                           <Disc className="w-3.5 h-3.5 text-[#EA4335]" /> SPIN
                         </Link>
                       ) : (
-                        <span className="px-3 py-1 rounded-full bg-blue-50 text-[#4285F4] border border-blue-200 text-xs font-bold font-mono">
-                          ✓ Allocated
+                        <span className="px-3 py-1 rounded-full bg-blue-50 text-[#4285F4] border border-blue-200 text-xs font-bold font-mono flex items-center gap-1">
+                          <Check className="w-3 h-3 text-[#4285F4]" /> Allocated
                         </span>
                       )}
 

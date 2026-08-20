@@ -5,7 +5,7 @@ import { AdminSidebar } from '../components/admin/AdminSidebar';
 import { SpinWheel } from '../components/spin/SpinWheel';
 import { api, getAuthToken } from '../services/api';
 import { Team, Game, SpinResultData } from '../types';
-import { Disc, CheckCircle, AlertCircle, Lock, Shield, ArrowRight, RotateCcw, Check, Sparkles, HelpCircle } from 'lucide-react';
+import { Disc, CheckCircle, AlertCircle, Lock, Shield, ArrowRight, RotateCcw, Check, Sparkles, HelpCircle, Scale, Target } from 'lucide-react';
 
 export const TeamSpinPage: React.FC = () => {
   const [teams, setTeams] = useState<Team[]>([]);
@@ -61,12 +61,12 @@ export const TeamSpinPage: React.FC = () => {
   // Handle Wheel Spin
   const handleStartSpin = async () => {
     if (!isAdminLoggedIn) {
-      setErrorMsg('🔒 Admin authentication required to spin the wheel.');
+      setErrorMsg('Admin authentication required to spin the wheel.');
       return;
     }
     if (!selectedTeamId || isSpinning) return;
     if (!activeRound) {
-      setErrorMsg('⚠️ No active round found. Please start a round first in Round Control.');
+      setErrorMsg('No active round found. Please start a round first in Round Control.');
       return;
     }
 
@@ -100,7 +100,7 @@ export const TeamSpinPage: React.FC = () => {
 
       await api.assignTeamGame(activeRound.id, selectedTeamId, pendingSpinResult.gameId);
 
-      setSuccessMsg(`✅ ${pendingSpinResult.gameName} allocated to ${selectedTeamName} and saved to database!`);
+      setSuccessMsg(`${pendingSpinResult.gameName} allocated to ${selectedTeamName} and saved to database!`);
       setPendingSpinResult(null);
       
       // Refresh assignments
@@ -138,15 +138,15 @@ export const TeamSpinPage: React.FC = () => {
           {/* Rules Banner */}
           <div className="w-full max-w-2xl p-3.5 rounded-2xl bg-white border border-slate-200 shadow-sm flex flex-wrap items-center justify-around gap-2 text-xs font-mono text-slate-600">
             <span className="flex items-center gap-1.5 font-bold text-[#4285F4]">
-              🔄 No Consecutive Repeats
+              <RotateCcw className="w-3.5 h-3.5 text-[#4285F4]" /> No Consecutive Repeats
             </span>
             <span className="text-slate-300">|</span>
             <span className="flex items-center gap-1.5 font-bold text-[#34A853]">
-              ⚖️ Fair Balanced Allocation
+              <Scale className="w-3.5 h-3.5 text-[#34A853]" /> Fair Balanced Allocation
             </span>
             <span className="text-slate-300">|</span>
             <span className="flex items-center gap-1.5 font-bold text-[#FBBC04]">
-              🎯 Re-Spin Option Supported
+              <Target className="w-3.5 h-3.5 text-[#FBBC04]" /> Re-Spin Option Supported
             </span>
           </div>
 
@@ -191,7 +191,7 @@ export const TeamSpinPage: React.FC = () => {
                   const isAssigned = assignments.some(a => a.team_id === team.id);
                   return (
                     <option key={team.id} value={team.id} className="text-slate-900 font-bold">
-                      {team.team_name} {isAssigned ? '✓ (Allocated)' : '⏳ (Needs Spin)'}
+                      {team.team_name} {isAssigned ? '(Allocated)' : '(Needs Spin)'}
                     </option>
                   );
                 })}
@@ -224,7 +224,11 @@ export const TeamSpinPage: React.FC = () => {
                         : 'bg-slate-100 text-slate-700 border border-slate-200 hover:border-[#4285F4]'
                     }`}
                   >
-                    <span>{isAssigned ? '✓' : '●'}</span>
+                    {isAssigned ? (
+                      <Check className="w-3 h-3 text-emerald-600" />
+                    ) : (
+                      <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
+                    )}
                     {t.team_name}
                   </button>
                 );
@@ -258,8 +262,8 @@ export const TeamSpinPage: React.FC = () => {
                     <span className="text-xs uppercase font-mono text-slate-400 font-bold block">
                       {selectedTeamName}
                     </span>
-                    <h2 className="text-3xl font-black text-slate-900">
-                      🎯 {pendingSpinResult.gameName}
+                    <h2 className="text-3xl font-black text-slate-900 flex items-center justify-center gap-2">
+                      <Target className="w-7 h-7 text-[#4285F4]" /> {pendingSpinResult.gameName}
                     </h2>
                   </div>
 
@@ -307,10 +311,10 @@ export const TeamSpinPage: React.FC = () => {
                     Assigned Game for Round {activeRound?.round_number || 1}:
                   </div>
                   <div
-                    className="p-3.5 rounded-xl text-white font-extrabold text-lg shadow-sm"
+                    className="p-3.5 rounded-xl text-white font-extrabold text-lg shadow-sm flex items-center justify-center gap-2"
                     style={{ backgroundColor: selectedTeamAssignment.color || '#4285F4' }}
                   >
-                    🎯 {selectedTeamAssignment.game_name}
+                    <Target className="w-5 h-5 text-white" /> {selectedTeamAssignment.game_name}
                   </div>
 
                   <div className="pt-2">

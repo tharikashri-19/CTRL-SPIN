@@ -1,9 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { Navbar } from '../components/common/Navbar';
 import { api } from '../services/api';
 import { getSocket } from '../services/socket';
-import { Team } from '../types';
+import { Team, LeaderboardEntry } from '../types';
 import {
   Users,
   Gamepad2,
@@ -15,7 +15,12 @@ import {
   Lock,
   ArrowRight,
   AlertCircle,
-  ShieldCheck
+  ShieldCheck,
+  Target,
+  Crown,
+  Medal,
+  TrendingUp,
+  Award
 } from 'lucide-react';
 
 export const MemberTeamPage: React.FC = () => {
@@ -27,20 +32,23 @@ export const MemberTeamPage: React.FC = () => {
   const [activeAssignment, setActiveAssignment] = useState<any | null>(null);
   const [currentRoundScore, setCurrentRoundScore] = useState<any | null>(null);
   const [teamHistory, setTeamHistory] = useState<any | null>(null);
+  const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
   const [loading, setLoading] = useState(true);
 
   const fetchMemberData = async () => {
     try {
       setLoading(true);
-      const [teamsData, roundData, eventData] = await Promise.all([
+      const [teamsData, roundData, eventData, lbData] = await Promise.all([
         api.getTeams(),
         api.getCurrentRound(),
-        api.getEventStatus()
+        api.getEventStatus(),
+        api.getLeaderboard()
       ]);
 
       setTeams(teamsData);
       setEventStatus(eventData.event?.status || roundData.eventStatus || 'READY');
       setActiveRoundData(roundData.activeRound || null);
+      setLeaderboard(lbData.leaderboard || []);
 
       if (roundData.activeRound) {
         setCurrentRoundNumber(roundData.activeRound.round_number);
@@ -62,9 +70,15 @@ export const MemberTeamPage: React.FC = () => {
 
   const loadTeamAssignmentAndHistory = async (teamId: number, roundDataObj?: any) => {
     try {
-      const rd = roundDataObj || await api.getCurrentRound();
+      const [rd, lbData, historyData] = await Promise.all([
+        roundDataObj || api.getCurrentRound(),
+        api.getLeaderboard(),
+        api.getTeamHistory(teamId)
+      ]);
+
       setActiveRoundData(rd.activeRound || null);
       setEventStatus(rd.eventStatus || 'READY');
+      setLeaderboard(lbData.leaderboard || []);
 
       if (rd.activeRound) {
         setCurrentRoundNumber(rd.activeRound.round_number);
@@ -87,7 +101,6 @@ export const MemberTeamPage: React.FC = () => {
       }
 
       // Load full team history across all rounds
-      const historyData = await api.getTeamHistory(teamId);
       setTeamHistory(historyData);
     } catch (e) {
       console.error(e);
@@ -135,6 +148,25 @@ export const MemberTeamPage: React.FC = () => {
   const selectedTeam = teams.find(t => t.id === selectedTeamId);
   const selectedTeamName = selectedTeam?.team_name || 'Select Team';
 
+  // Compute live standing position
+  const rankStats = useMemo(() => {
+    if (!selectedTeamId || leaderboard.length === 0) return null;
+    const idx = leaderboard.findIndex(e => e.teamId === selectedTeamId);
+    if (idx === -1) return null;
+    const entry = leaderboard[idx];
+    const topScore = leaderboard[0]?.totalScore || 0;
+    const isLeader = idx === 0;
+    const gapToLeader = Math.max(0, topScore - entry.totalScore);
+
+    return {
+      rank: entry.rank || (idx + 1),
+      totalScore: entry.totalScore,
+      isLeader,
+      gapToLeader,
+      totalTeams: leaderboard.length
+    };
+  }, [selectedTeamId, leaderboard]);
+
   // Helper renderer for assignment & round challenge status
   const renderCurrentRoundChallengeCard = () => {
     // 1. EVENT ENDED STATE
@@ -148,8 +180,8 @@ export const MemberTeamPage: React.FC = () => {
             <span className="text-xs uppercase font-mono text-slate-500 font-bold block">
               {selectedTeamName}
             </span>
-            <h2 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">
-              EVENT COMPLETED 🎉
+            <h2 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight flex items-center justify-center gap-2">
+              EVENT COMPLETED <Sparkles className="w-7 h-7 text-[#FBBC04] animate-spin-slow" />
             </h2>
           </div>
           <p className="text-slate-600 text-sm max-w-md mx-auto">
@@ -227,14 +259,14 @@ export const MemberTeamPage: React.FC = () => {
             <span className="text-xs uppercase font-mono text-slate-400 block font-bold">
               {selectedTeamName}
             </span>
-            <h2 className="text-3xl sm:text-5xl font-black text-slate-900 tracking-tight">
-              🎯 {activeAssignment.game_name}
+            <h2 className="text-3xl sm:text-5xl font-black text-slate-900 tracking-tight flex items-center justify-center gap-2">
+              <Target className="w-8 h-8 text-[#34A853]" /> {activeAssignment.game_name}
             </h2>
           </div>
 
           {/* Locked Score Pill */}
           <div className="inline-flex items-center gap-2 px-6 py-2.5 rounded-2xl bg-emerald-50 border-2 border-emerald-300 text-emerald-800 text-2xl font-mono font-black shadow-sm">
-            <Lock className="w-5 h-5 text-[#34A853]" /> +{currentRoundScore.points} PTS (LOCKED 🔒)
+            <Lock className="w-5 h-5 text-[#34A853]" /> +{currentRoundScore.points} PTS (LOCKED)
           </div>
 
           <p className="text-slate-600 text-sm max-w-md mx-auto font-sans">
@@ -258,8 +290,8 @@ export const MemberTeamPage: React.FC = () => {
           <span className="text-xs uppercase font-mono text-slate-400 block font-bold">
             {selectedTeamName} · ASSIGNED CHALLENGE:
           </span>
-          <h2 className="text-3xl sm:text-5xl font-black text-slate-900 tracking-tight">
-            🎯 {activeAssignment.game_name}
+          <h2 className="text-3xl sm:text-5xl font-black text-slate-900 tracking-tight flex items-center justify-center gap-2">
+            <Target className="w-8 h-8 text-[#4285F4]" /> {activeAssignment.game_name}
           </h2>
         </div>
 
@@ -347,6 +379,91 @@ export const MemberTeamPage: React.FC = () => {
           </div>
         </div>
 
+        {/* Live Leaderboard Standing Card */}
+        {rankStats && (
+          <div className="max-w-2xl mx-auto w-full p-6 rounded-3xl bg-white border-2 border-slate-200 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-5">
+            <div className="flex items-center gap-4 w-full sm:w-auto">
+              <div className={`w-16 h-16 rounded-2xl flex items-center justify-center font-black text-2xl shadow-sm flex-shrink-0 ${
+                rankStats.rank === 1
+                  ? 'bg-amber-100 text-amber-900 border-2 border-amber-300 ring-2 ring-amber-200/60'
+                  : rankStats.rank === 2
+                  ? 'bg-slate-100 text-slate-800 border-2 border-slate-300'
+                  : rankStats.rank === 3
+                  ? 'bg-amber-50 text-amber-900 border-2 border-amber-300'
+                  : 'bg-blue-50 text-[#4285F4] border-2 border-blue-200'
+              }`}>
+                {rankStats.rank === 1 ? (
+                  <Crown className="w-8 h-8 text-amber-500" />
+                ) : rankStats.rank === 2 ? (
+                  <Medal className="w-8 h-8 text-slate-400" />
+                ) : rankStats.rank === 3 ? (
+                  <Medal className="w-8 h-8 text-amber-700" />
+                ) : (
+                  `#${rankStats.rank}`
+                )}
+              </div>
+
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className={`px-2.5 py-0.5 rounded-full text-xs font-mono font-extrabold uppercase tracking-wide inline-flex items-center gap-1.5 ${
+                    rankStats.rank === 1
+                      ? 'bg-amber-100 text-amber-900 border border-amber-300'
+                      : rankStats.rank === 2
+                      ? 'bg-slate-100 text-slate-800 border border-slate-300'
+                      : rankStats.rank === 3
+                      ? 'bg-amber-50 text-amber-900 border border-amber-300'
+                      : 'bg-blue-50 text-[#4285F4] border border-blue-200'
+                  }`}>
+                    {rankStats.rank === 1 ? (
+                      <>
+                        <Crown className="w-3.5 h-3.5 text-amber-600" /> 1ST PLACE CURRENT LEADER
+                      </>
+                    ) : rankStats.rank === 2 ? (
+                      <>
+                        <Medal className="w-3.5 h-3.5 text-slate-500" /> 2ND PLACE STANDING
+                      </>
+                    ) : rankStats.rank === 3 ? (
+                      <>
+                        <Medal className="w-3.5 h-3.5 text-amber-700" /> 3RD PLACE STANDING
+                      </>
+                    ) : (
+                      <>
+                        <TrendingUp className="w-3.5 h-3.5 text-[#4285F4]" /> RANK #{rankStats.rank} OF {rankStats.totalTeams} TEAMS
+                      </>
+                    )}
+                  </span>
+                </div>
+                <h3 className="text-2xl font-black text-slate-900 tracking-tight mt-1">
+                  {selectedTeamName}
+                </h3>
+                <p className="text-xs text-slate-500 font-mono mt-0.5">
+                  {rankStats.rank === 1
+                    ? 'Currently leading the competition in 1st place!'
+                    : rankStats.gapToLeader > 0
+                    ? `${rankStats.gapToLeader} PTS behind 1st place leader`
+                    : 'Tied for 1st place leader!'}
+                </p>
+              </div>
+            </div>
+
+            {/* Cumulative Score & Live Leaderboard Link */}
+            <div className="flex sm:flex-col items-center sm:items-end justify-between w-full sm:w-auto gap-2 border-t sm:border-t-0 border-slate-100 pt-3 sm:pt-0">
+              <div className="text-left sm:text-right">
+                <span className="text-[10px] font-mono font-bold uppercase text-slate-400 block">TOTAL SCORE</span>
+                <span className="text-2xl sm:text-3xl font-black font-mono text-[#4285F4]">
+                  {rankStats.totalScore} PTS
+                </span>
+              </div>
+              <Link
+                to="/leaderboard"
+                className="btn-gdg-outline text-xs py-1.5 px-3 flex items-center gap-1.5 font-bold hover:bg-[#4285F4] hover:text-white transition-all shadow-sm"
+              >
+                <Trophy className="w-3.5 h-3.5 text-[#FBBC04]" /> Full Standings <ArrowRight className="w-3 h-3" />
+              </Link>
+            </div>
+          </div>
+        )}
+
         {/* Dynamic Assignment & Status Card */}
         <div className="max-w-2xl mx-auto w-full">
           {renderCurrentRoundChallengeCard()}
@@ -379,16 +496,28 @@ export const MemberTeamPage: React.FC = () => {
                       <span className="text-[10px] font-mono uppercase text-slate-400 block font-bold">
                         ROUND {item.roundNumber}
                       </span>
-                      <span className="font-bold text-slate-800">
-                        {item.gameName ? `🎯 ${item.gameName}` : <span className="text-slate-400 italic">No game assigned (NIL)</span>}
+                      <span className="font-bold text-slate-800 flex items-center gap-1.5">
+                        {item.gameName ? (
+                          <>
+                            <Target className="w-3.5 h-3.5 text-[#4285F4]" /> {item.gameName}
+                          </>
+                        ) : (
+                          <span className="text-slate-400 italic">No game assigned (NIL)</span>
+                        )}
                       </span>
                     </div>
-                    <span className={`font-mono font-extrabold px-3 py-1 rounded-lg border text-xs ${
+                    <span className={`font-mono font-extrabold px-3 py-1 rounded-lg border text-xs flex items-center gap-1 ${
                       item.points > 0
                         ? 'text-[#34A853] bg-emerald-50 border-emerald-200'
                         : 'text-slate-500 bg-slate-50 border-slate-200'
                     }`}>
-                      {item.points > 0 ? `+${item.points} PTS (🔒)` : '0 PTS'}
+                      {item.points > 0 ? (
+                        <>
+                          <Lock className="w-3 h-3 text-[#34A853]" /> +{item.points} PTS (Locked)
+                        </>
+                      ) : (
+                        '0 PTS'
+                      )}
                     </span>
                   </div>
                 ))
