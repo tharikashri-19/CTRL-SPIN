@@ -107,15 +107,16 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
   }, [prevRanked]);
 
   // Calculate current list and ranks depending on animation stage
+  // Keep list ordered by prevScore during BEFORE, DELTA_REVEAL, and COUNTING_UP so rows remain stable during countup
   const isPreReorder = stage === 'BEFORE' || stage === 'DELTA_REVEAL' || stage === 'COUNTING_UP';
   const currentDisplayList = useMemo(() => {
     const ranked = isPreReorder
-      ? assignCompetitionRanks(teamScoreData, t => (animatedScores[t.teamId] ?? t.prevScore))
-      : assignCompetitionRanks(teamScoreData, t => (stage === 'FINAL' ? t.finalScore : (animatedScores[t.teamId] ?? t.prevScore)));
+      ? assignCompetitionRanks(teamScoreData, t => t.prevScore)
+      : assignCompetitionRanks(teamScoreData, t => t.finalScore);
 
     if (!searchQuery.trim()) return ranked;
     return ranked.filter(t => t.teamName.toLowerCase().includes(searchQuery.toLowerCase()));
-  }, [teamScoreData, animatedScores, stage, isPreReorder, searchQuery]);
+  }, [teamScoreData, stage, isPreReorder, searchQuery]);
 
   const clearAllTimeouts = () => {
     timeoutsRef.current.forEach(t => clearTimeout(t));
@@ -126,7 +127,7 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
     clearAllTimeouts();
     setIsReplaying(true);
 
-    // Initial state: previous round scores and order
+    // Initial state: previous round scores and baseline order
     const initialScores: { [teamId: number]: number } = {};
     teamScoreData.forEach(t => {
       initialScores[t.teamId] = t.prevScore;
@@ -134,13 +135,13 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
     setAnimatedScores(initialScores);
     setStage('BEFORE');
 
-    // Stage 1: Reveal Delta Badges (+XX PTS in Round X) after 1000ms
+    // Stage 1: Reveal Delta Badges (+XX PTS in Round X) after 900ms
     const t1 = setTimeout(() => {
       setStage('DELTA_REVEAL');
       soundFx.playTick();
-    }, 1000);
+    }, 900);
 
-    // Stage 2: Numbers tick up and progress bars stretch across the cards after 2400ms
+    // Stage 2: Numbers tick up and progress bars stretch across the cards after 2200ms
     const t2 = setTimeout(() => {
       setStage('COUNTING_UP');
       
@@ -159,7 +160,7 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
         setAnimatedScores(currentMap);
 
         if (progress < 1) {
-          if (Math.random() < 0.3) soundFx.playCountUpTick(progress);
+          if (Math.random() < 0.35) soundFx.playCountUpTick(progress);
           requestAnimationFrame(animateCount);
         } else {
           const finalMap: { [teamId: number]: number } = {};
@@ -171,15 +172,15 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
       };
 
       requestAnimationFrame(animateCount);
-    }, 2400);
+    }, 2200);
 
-    // Stage 3: Leapfrog / Physical position slide animation after 4700ms
+    // Stage 3: Smooth spring glide reorder & leapfrog after 4500ms
     const t3 = setTimeout(() => {
       setStage('LEAPFROG');
       soundFx.playLeapfrog();
-    }, 4700);
+    }, 4500);
 
-    // Stage 4: Finale & Confetti blast after 6500ms
+    // Stage 4: Finale & Confetti blast after 6400ms
     const t4 = setTimeout(() => {
       setStage('FINAL');
       setIsReplaying(false);
@@ -192,7 +193,7 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
           origin: { y: 0.6 }
         });
       } catch (e) {}
-    }, 6500);
+    }, 6400);
 
     timeoutsRef.current = [t1, t2, t3, t4];
   };
@@ -386,7 +387,7 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
             {stage === 'BEFORE' && '⏳ Step 1: Loading previous standings baseline...'}
             {stage === 'DELTA_REVEAL' && '🎯 Step 2: Revealing newly scored round points!'}
             {stage === 'COUNTING_UP' && '⚡ Step 3: Counting up scores & stretching progress bars...'}
-            {stage === 'LEAPFROG' && '🚀 Step 4: Watch teams physically swap positions & leapfrog!'}
+            {stage === 'LEAPFROG' && '🚀 Step 4: Teams gliding and leapfrogging into new ranks!'}
             {stage === 'FINAL' && '🏆 Standings finalized! Real-time standings published.'}
           </span>
         </div>
@@ -416,7 +417,7 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
 
           {isReplaying && (
             <button
-              onClick={handleSkipAnimation}
+            onClick={handleSkipAnimation}
               className="btn-gdg-outline text-xs py-2 px-3 flex items-center gap-1 font-bold"
             >
               <FastForward className="w-3.5 h-3.5" /> Skip
@@ -433,7 +434,7 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
         </div>
       </div>
 
-      {/* Leaderboard Moving List with Tied-Rank Display & Spring Layout Animations */}
+      {/* Leaderboard Moving List with Spring Layout Physics & Dynamic Rank Shifts */}
       <div className="space-y-3 relative">
         {currentDisplayList.length === 0 ? (
           <div className="p-8 rounded-3xl bg-white border border-slate-200 text-center space-y-2">
@@ -464,22 +465,40 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
               <motion.div
                 key={entry.teamId}
                 layout="position"
+                initial={false}
+                animate={{
+                  scale: isClimbing ? 1.02 : isFalling ? 0.985 : 1,
+                  boxShadow: isClimbing
+                    ? '0 14px 30px -4px rgba(52, 168, 83, 0.22), 0 6px 12px -2px rgba(52, 168, 83, 0.12)'
+                    : rank === 1 && (stage === 'FINAL' || stage === 'LEAPFROG')
+                    ? '0 14px 32px -4px rgba(251, 188, 4, 0.35)'
+                    : '0 2px 8px 0 rgba(0, 0, 0, 0.04)'
+                }}
                 transition={{
                   layout: {
                     type: 'spring',
+                    stiffness: 85,
+                    damping: 14,
+                    mass: 0.9
+                  },
+                  scale: {
+                    type: 'spring',
                     stiffness: 120,
-                    damping: 16,
-                    mass: 1.1
-                  }
+                    damping: 15
+                  },
+                  boxShadow: { duration: 0.4 }
                 }}
                 style={{
-                  zIndex: isClimbing ? 30 : isFalling ? 10 : 20
+                  zIndex: isClimbing ? 30 : isFalling ? 10 : 20,
+                  position: 'relative'
                 }}
-                className={`relative rounded-3xl bg-white border-2 transition-all duration-500 shadow-sm hover:shadow-md overflow-hidden ${
+                className={`relative rounded-3xl bg-white border-2 overflow-hidden transition-colors duration-300 ${
                   rank === 1 && (stage === 'FINAL' || stage === 'LEAPFROG')
-                    ? 'border-amber-400 ring-4 ring-amber-200/70 shadow-[0_12px_32px_rgba(251,188,4,0.3)]'
+                    ? 'border-amber-400 ring-4 ring-amber-200/80'
                     : isClimbing
-                    ? 'border-emerald-400 ring-2 ring-emerald-200 shadow-lg scale-[1.01]'
+                    ? 'border-emerald-400 ring-2 ring-emerald-200/90'
+                    : isFalling
+                    ? 'border-rose-300/80 ring-1 ring-rose-100'
                     : rank === 2
                     ? 'border-slate-300'
                     : rank === 3
@@ -503,8 +522,8 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
                   <div className="flex items-center gap-4 min-w-0">
                     {getRankBadge(rank, isTied)}
 
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex items-center gap-2.5 flex-wrap">
                         <span className="font-black text-xl text-slate-900 tracking-tight truncate">
                           {entry.teamName}
                         </span>
@@ -512,29 +531,32 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
                         {/* Shared Tie Badge */}
                         {isTied && (
                           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-blue-50 text-[#4285F4] border border-blue-200 text-xs font-mono font-bold">
-                            <Users2 className="w-3 h-3" /> Tied Rank #{rank} ({entry.tieCount} Teams)
+                            <Users2 className="w-3 h-3" /> Tied #{rank} ({entry.tieCount} Teams)
                           </span>
                         )}
 
-                        {/* Prominent Leapfrog Movement Badges */}
+                        {/* Prominent Movement Badges with Spring Transitions */}
                         {(stage === 'LEAPFROG' || stage === 'FINAL') && (
                           <>
                             {rankShift > 0 && (
                               <motion.span
-                                initial={{ scale: 0.6, y: 10 }}
-                                animate={{ scale: 1, y: 0 }}
-                                className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 border-2 border-emerald-300 text-xs font-mono font-black shadow-md animate-pulse"
+                                initial={{ scale: 0.6, y: 8, opacity: 0 }}
+                                animate={{ scale: 1, y: 0, opacity: 1 }}
+                                transition={{ type: 'spring', stiffness: 220, damping: 14 }}
+                                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gradient-to-r from-emerald-500 to-green-600 text-white font-mono font-black text-xs shadow-md shadow-emerald-500/25 animate-pulse"
                               >
-                                <TrendingUp className="w-4 h-4 text-[#34A853]" /> ▲ MOVED UP +{rankShift} {rankShift === 1 ? 'RANK' : 'RANKS'}!
+                                <TrendingUp className="w-3.5 h-3.5 stroke-[3]" />
+                                <span>▲ CLIMBED +{rankShift} {rankShift === 1 ? 'RANK' : 'RANKS'}!</span>
                               </motion.span>
                             )}
                             {rankShift < 0 && (
                               <motion.span
-                                initial={{ scale: 0.8 }}
-                                animate={{ scale: 1 }}
+                                initial={{ scale: 0.7, opacity: 0 }}
+                                animate={{ scale: 1, opacity: 1 }}
+                                transition={{ type: 'spring', stiffness: 220, damping: 14 }}
                                 className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-xs font-mono font-bold"
                               >
-                                <TrendingDown className="w-3.5 h-3.5 text-[#EA4335]" /> ▼ {Math.abs(rankShift)}
+                                <TrendingDown className="w-3.5 h-3.5 text-[#EA4335]" /> ▼ {Math.abs(rankShift)} {Math.abs(rankShift) === 1 ? 'rank' : 'ranks'}
                               </motion.span>
                             )}
                           </>
@@ -542,7 +564,7 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
                       </div>
 
                       {/* Latest Round Points Delta Glow Pill */}
-                      <div className="flex items-center gap-2 mt-1">
+                      <div className="flex items-center gap-2">
                         {entry.latestRoundPoints > 0 && (stage === 'DELTA_REVEAL' || stage === 'COUNTING_UP' || stage === 'LEAPFROG' || stage === 'FINAL') && (
                           <motion.span
                             initial={{ scale: 0.5, opacity: 0 }}
