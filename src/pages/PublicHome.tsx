@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Navbar } from '../components/common/Navbar';
+import { Shuffle } from '../components/common/Shuffle';
 import { api } from '../services/api';
 import { getSocket } from '../services/socket';
 import { Trophy, Activity, Sparkles, Flame, Users, Gamepad2, ArrowRight } from 'lucide-react';
@@ -136,10 +137,29 @@ export const PublicHome: React.FC = () => {
             COIMBATORE INSTITUTE OF TECHNOLOGY
           </p>
 
-          {/* Subheading "We Build. We Spin." */}
-          <h2 className="text-3xl sm:text-5xl font-black text-slate-900 tracking-tight pt-1">
-            We <span className="text-[#4285F4]">Build.</span> We <span className="text-[#EA4335]">Spin.</span>
-          </h2>
+          {/* Animated Shuffle "CTRL+SPIN" with GDG Brand Colors */}
+          <div className="pt-2 flex justify-center">
+            <Shuffle
+              text="CTRL+SPIN"
+              tag="h2"
+              charColors={[
+                '#4285F4', '#4285F4', '#4285F4', '#4285F4', // CTRL (Blue)
+                '#FBBC04',                                   // + (Yellow)
+                '#EA4335', '#EA4335', '#EA4335', '#EA4335'  // SPIN (Red)
+              ]}
+              className="text-4xl sm:text-6xl md:text-7xl font-black tracking-tight font-sans cursor-pointer hover:scale-105 transition-transform"
+              shuffleDirection="right"
+              duration={0.35}
+              animationMode="evenodd"
+              shuffleTimes={2}
+              ease="power3.out"
+              stagger={0.03}
+              threshold={0.1}
+              triggerOnce={false}
+              triggerOnHover={true}
+              respectReducedMotion={true}
+            />
+          </div>
 
           <p className="text-slate-600 text-base sm:text-lg max-w-2xl mx-auto font-sans leading-relaxed">
             The official Google Developer Group on Campus team competition platform. Spin the wheel, complete real-world challenges, and level up with peer developers.
