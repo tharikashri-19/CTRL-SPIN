@@ -431,6 +431,63 @@ export async function deleteGame(req: Request, res: Response) {
   return res.json({ message: 'Game deleted/deactivated successfully.' });
 }
 
+export async function getGameAssignments(req: Request, res: Response) {
+  const { id } = req.params;
+  const gameId = Number(id);
+
+  const { data: game } = await supabase.from('games').select('*').eq('id', gameId).maybeSingle();
+  if (!game) {
+    return res.status(404).json({ error: 'Game not found in Supabase.' });
+  }
+
+  // Fetch all rounds, teams, assignments for this game, and scores
+  const [
+    { data: rounds },
+    { data: teams },
+    { data: assignments },
+    { data: scores }
+  ] = await Promise.all([
+    supabase.from('rounds').select('*').order('round_number', { ascending: true }),
+    supabase.from('teams').select('*'),
+    supabase.from('assignments').select('*').eq('game_id', gameId),
+    supabase.from('scores').select('*')
+  ]);
+
+  const teamMap = new Map(((teams as any[]) || []).map((t: any) => [t.id, t]));
+  const scoreMap = new Map(((scores as any[]) || []).map((s: any) => [`${s.round_id}_${s.team_id}`, s]));
+
+  const roundGroups = ((rounds as any[]) || []).map((r: any) => {
+    const roundAssignments = ((assignments as any[]) || []).filter((a: any) => a.round_id === r.id);
+    const assignedTeams = roundAssignments.map((a: any) => {
+      const team = teamMap.get(a.team_id);
+      const scoreObj = scoreMap.get(`${r.id}_${a.team_id}`);
+      return {
+        teamId: a.team_id,
+        teamName: team ? team.team_name : 'Unknown Team',
+        teamColor: team ? team.color : '#4285F4',
+        assignedAt: a.assigned_at,
+        points: scoreObj ? scoreObj.points : null,
+        isScored: !!scoreObj
+      };
+    });
+
+    return {
+      roundId: r.id,
+      roundNumber: r.round_number,
+      roundStatus: r.status,
+      teams: assignedTeams
+    };
+  });
+
+  const totalAssignedCount = ((assignments as any[]) || []).length;
+
+  return res.json({
+    game,
+    totalAssignedCount,
+    rounds: roundGroups
+  });
+}
+
 // ----------------------------------------------------
 // ROUND CONTROLLER (Supabase Rounds Table)
 // ----------------------------------------------------

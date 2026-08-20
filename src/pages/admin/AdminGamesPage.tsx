@@ -23,7 +23,11 @@ import {
   Target,
   Rocket,
   Lock,
-  ShieldAlert
+  ShieldAlert,
+  Users,
+  Disc,
+  Clock,
+  ChevronRight
 } from 'lucide-react';
 
 const GDG_COLORS = [
@@ -54,6 +58,12 @@ export const AdminGamesPage: React.FC = () => {
   const [editingColor, setEditingColor] = useState('#4285F4');
   const [editingIcon, setEditingIcon] = useState('brain');
 
+  // Assigned Teams Modal State
+  const [selectedGameForTeams, setSelectedGameForTeams] = useState<Game | null>(null);
+  const [gameTeamsData, setGameTeamsData] = useState<any | null>(null);
+  const [loadingGameTeams, setLoadingGameTeams] = useState<boolean>(false);
+  const [selectedRoundFilter, setSelectedRoundFilter] = useState<number | 'ALL'>('ALL');
+
   const [showAddModal, setShowAddModal] = useState(false);
   const [newGameName, setNewGameName] = useState('');
   const [newGameColor, setNewGameColor] = useState('#4285F4');
@@ -76,6 +86,20 @@ export const AdminGamesPage: React.FC = () => {
       console.error('Failed to load games:', e);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleOpenGameTeams = async (game: Game) => {
+    setSelectedGameForTeams(game);
+    setSelectedRoundFilter('ALL');
+    setLoadingGameTeams(true);
+    try {
+      const data = await api.getGameTeams(game.id);
+      setGameTeamsData(data);
+    } catch (err: any) {
+      setErrorMsg('Failed to load teams for this game.');
+    } finally {
+      setLoadingGameTeams(false);
     }
   };
 
@@ -396,83 +420,104 @@ export const AdminGamesPage: React.FC = () => {
                       </div>
                     </div>
                   ) : (
-                    <div className="flex items-center justify-between gap-4">
-                      <div className="flex items-center gap-4">
+                    <div>
+                      <div className="flex items-center justify-between gap-4">
                         <div
-                          className="w-13 h-13 rounded-2xl flex items-center justify-center text-white shadow-md p-3"
-                          style={{ backgroundColor: game.color || '#4285F4' }}
+                          onClick={() => handleOpenGameTeams(game)}
+                          className="flex items-center gap-4 cursor-pointer flex-1 group"
+                          title="Click to view teams assigned across rounds"
                         >
-                          <GameIcon className="w-6 h-6 text-white" />
-                        </div>
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <h3 className="font-extrabold text-xl text-slate-900">
-                              {game.game_name}
-                            </h3>
-                            {!isActive && (
-                              <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 text-[10px] font-mono font-bold">
-                                Inactive
+                          <div
+                            className="w-13 h-13 rounded-2xl flex items-center justify-center text-white shadow-md p-3 group-hover:scale-105 transition-transform flex-shrink-0"
+                            style={{ backgroundColor: game.color || '#4285F4' }}
+                          >
+                            <GameIcon className="w-6 h-6 text-white" />
+                          </div>
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <h3 className="font-extrabold text-xl text-slate-900 group-hover:text-[#4285F4] transition-colors">
+                                {game.game_name}
+                              </h3>
+                              {!isActive && (
+                                <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 text-[10px] font-mono font-bold">
+                                  Inactive
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-2 text-xs font-mono font-bold text-slate-400 mt-1">
+                              <span className="flex items-center gap-1">
+                                <GameIcon className="w-3.5 h-3.5" style={{ color: game.color }} />
+                                {PREDEFINED_ICONS.find(i => i.id === game.icon)?.name || game.icon || 'Gamepad'}
                               </span>
-                            )}
-                          </div>
-                          <div className="flex items-center gap-2 text-xs font-mono font-bold text-slate-400 mt-1">
-                            <span className="flex items-center gap-1">
-                              <GameIcon className="w-3.5 h-3.5" style={{ color: game.color }} />
-                              {PREDEFINED_ICONS.find(i => i.id === game.icon)?.name || game.icon || 'Gamepad'}
-                            </span>
-                            <span>·</span>
-                            <span className="flex items-center gap-1">
-                              <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: game.color }} />
-                              {game.color}
-                            </span>
+                              <span>·</span>
+                              <span className="flex items-center gap-1">
+                                <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: game.color }} />
+                                {game.color}
+                              </span>
+                            </div>
                           </div>
                         </div>
+
+                        {/* Action Buttons (Disabled when locked) */}
+                        {!isLocked ? (
+                          <div className="flex items-center gap-1.5 flex-shrink-0">
+                            {/* Edit Button */}
+                            <button
+                              onClick={() => {
+                                setEditingGameId(game.id);
+                                setEditingName(game.game_name);
+                                setEditingColor(game.color || '#4285F4');
+                                setEditingIcon(game.icon || 'brain');
+                              }}
+                              className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 transition-all"
+                              title="Edit Game"
+                            >
+                              <Edit2 className="w-4 h-4" />
+                            </button>
+
+                            {/* Toggle Active / Inactive */}
+                            <button
+                              onClick={() => handleToggleActive(game)}
+                              className={`p-2 rounded-xl transition-all ${
+                                isActive
+                                  ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                                  : 'bg-slate-100 text-slate-400 hover:bg-slate-200'
+                              }`}
+                              title={isActive ? 'Deactivate from Wheel' : 'Activate on Wheel'}
+                            >
+                              <Power className="w-4 h-4" />
+                            </button>
+
+                            {/* Delete Button */}
+                            <button
+                              onClick={() => handleDeleteGame(game.id, game.game_name)}
+                              className="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 transition-all"
+                              title="Delete / Remove Game"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        ) : (
+                          <span className="px-2.5 py-1 rounded-xl bg-slate-100 text-slate-400 text-xs font-mono font-bold flex items-center gap-1 flex-shrink-0">
+                            <Lock className="w-3 h-3" /> Locked
+                          </span>
+                        )}
                       </div>
 
-                      {/* Action Buttons (Disabled when locked) */}
-                      {!isLocked ? (
-                        <div className="flex items-center gap-1.5">
-                          {/* Edit Button */}
-                          <button
-                            onClick={() => {
-                              setEditingGameId(game.id);
-                              setEditingName(game.game_name);
-                              setEditingColor(game.color || '#4285F4');
-                              setEditingIcon(game.icon || 'brain');
-                            }}
-                            className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 transition-all"
-                            title="Edit Game"
-                          >
-                            <Edit2 className="w-4 h-4" />
-                          </button>
-
-                          {/* Toggle Active / Inactive */}
-                          <button
-                            onClick={() => handleToggleActive(game)}
-                            className={`p-2 rounded-xl transition-all ${
-                              isActive
-                                ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
-                                : 'bg-slate-100 text-slate-400 hover:bg-slate-200'
-                            }`}
-                            title={isActive ? 'Deactivate from Wheel' : 'Activate on Wheel'}
-                          >
-                            <Power className="w-4 h-4" />
-                          </button>
-
-                          {/* Delete Button */}
-                          <button
-                            onClick={() => handleDeleteGame(game.id, game.game_name)}
-                            className="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 transition-all"
-                            title="Delete / Remove Game"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
-                      ) : (
-                        <span className="px-2.5 py-1 rounded-xl bg-slate-100 text-slate-400 text-xs font-mono font-bold flex items-center gap-1">
-                          <Lock className="w-3 h-3" /> Locked
+                      {/* View Assigned Teams Quick Link */}
+                      <button
+                        type="button"
+                        onClick={() => handleOpenGameTeams(game)}
+                        className="w-full mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-xs font-mono font-bold text-[#4285F4] hover:text-[#3367d6] transition-colors group"
+                      >
+                        <span className="flex items-center gap-1.5">
+                          <Users className="w-3.5 h-3.5 text-[#4285F4]" />
+                          View Assigned Teams & Round Scores
                         </span>
-                      )}
+                        <span className="px-2.5 py-1 rounded-lg bg-blue-50 group-hover:bg-blue-100 text-[#4285F4] text-[11px] font-mono font-extrabold flex items-center gap-1 transition-colors">
+                          Rounds View <ChevronRight className="w-3.5 h-3.5" />
+                        </span>
+                      </button>
                     </div>
                   )}
                 </div>
@@ -583,6 +628,178 @@ export const AdminGamesPage: React.FC = () => {
                     </button>
                   </div>
                 </form>
+              </div>
+            </div>
+          )}
+
+          {/* Assigned Teams by Round Breakdown Modal */}
+          {selectedGameForTeams && (
+            <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+              <div className="w-full max-w-2xl bg-white border border-slate-200 rounded-3xl p-5 sm:p-7 space-y-5 shadow-2xl animate-in fade-in zoom-in-95 duration-200 max-h-[90vh] flex flex-col">
+                
+                {/* Modal Header */}
+                <div className="flex items-start justify-between border-b border-slate-100 pb-4">
+                  <div className="flex items-center gap-3.5">
+                    <div
+                      className="w-13 h-13 rounded-2xl flex items-center justify-center text-white shadow-md p-3 flex-shrink-0"
+                      style={{ backgroundColor: selectedGameForTeams.color || '#4285F4' }}
+                    >
+                      {React.createElement(getGameIconComponent(selectedGameForTeams.icon), { className: "w-6 h-6 text-white" })}
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-[10px] sm:text-xs font-mono uppercase text-[#4285F4] font-bold">
+                          GAME ROUND ASSIGNMENTS
+                        </span>
+                        <span
+                          className="px-2 py-0.5 rounded-full text-white text-[10px] font-mono font-bold"
+                          style={{ backgroundColor: selectedGameForTeams.color || '#4285F4' }}
+                        >
+                          {selectedGameForTeams.game_name}
+                        </span>
+                      </div>
+                      <h3 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+                        Assigned Teams & Round Scores
+                      </h3>
+                    </div>
+                  </div>
+
+                  <button
+                    onClick={() => {
+                      setSelectedGameForTeams(null);
+                      setGameTeamsData(null);
+                    }}
+                    className="p-2 rounded-xl hover:bg-slate-100 text-slate-400 hover:text-slate-700"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+
+                {/* Round Filter Tabs */}
+                {gameTeamsData?.rounds && gameTeamsData.rounds.length > 0 && (
+                  <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 border-b border-slate-100">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedRoundFilter('ALL')}
+                      className={`px-3.5 py-1.5 rounded-xl font-bold text-xs font-mono transition-all flex-shrink-0 ${
+                        selectedRoundFilter === 'ALL'
+                          ? 'bg-[#4285F4] text-white shadow-sm'
+                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      }`}
+                    >
+                      All Rounds ({gameTeamsData.totalAssignedCount} Teams)
+                    </button>
+                    {gameTeamsData.rounds.map((r: any) => (
+                      <button
+                        key={r.roundId}
+                        type="button"
+                        onClick={() => setSelectedRoundFilter(r.roundNumber)}
+                        className={`px-3.5 py-1.5 rounded-xl font-bold text-xs font-mono transition-all flex-shrink-0 ${
+                          selectedRoundFilter === r.roundNumber
+                            ? 'bg-[#4285F4] text-white shadow-sm'
+                            : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                        }`}
+                      >
+                        Round {r.roundNumber} ({r.teams.length})
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {/* Modal Content / Round Groups */}
+                <div className="flex-1 overflow-y-auto space-y-4 pr-1">
+                  {loadingGameTeams ? (
+                    <div className="p-12 text-center space-y-3">
+                      <Disc className="w-8 h-8 text-[#4285F4] animate-spin-slow mx-auto" />
+                      <p className="text-sm font-mono text-slate-500">Loading round allocation history...</p>
+                    </div>
+                  ) : !gameTeamsData || gameTeamsData.rounds.length === 0 || gameTeamsData.totalAssignedCount === 0 ? (
+                    <div className="p-8 rounded-2xl bg-slate-50 border border-slate-200 text-center space-y-2">
+                      <Users className="w-8 h-8 text-slate-400 mx-auto" />
+                      <h4 className="font-bold text-slate-700">No teams assigned yet</h4>
+                      <p className="text-xs text-slate-400 font-sans">
+                        Teams will appear here once allocated to this challenge during live wheel spins in each round.
+                      </p>
+                    </div>
+                  ) : (
+                    gameTeamsData.rounds
+                      .filter((r: any) => selectedRoundFilter === 'ALL' || selectedRoundFilter === r.roundNumber)
+                      .map((r: any) => (
+                        <div key={r.roundId} className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                              <span className="w-2.5 h-2.5 rounded-full bg-[#4285F4]" />
+                              <h4 className="font-black text-sm font-mono text-slate-900">
+                                ROUND {r.roundNumber}
+                              </h4>
+                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
+                                r.roundStatus === 'COMPLETED'
+                                  ? 'bg-emerald-100 text-emerald-800'
+                                  : 'bg-blue-100 text-blue-800'
+                              }`}>
+                                {r.roundStatus}
+                              </span>
+                            </div>
+                            <span className="text-xs font-mono text-slate-500 font-bold">
+                              {r.teams.length} {r.teams.length === 1 ? 'Team Allocated' : 'Teams Allocated'}
+                            </span>
+                          </div>
+
+                          {r.teams.length === 0 ? (
+                            <p className="text-xs text-slate-400 italic py-1 pl-2">
+                              No teams allocated to this challenge in Round {r.roundNumber}.
+                            </p>
+                          ) : (
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                              {r.teams.map((t: any) => (
+                                <div
+                                  key={t.teamId}
+                                  className="p-3 rounded-xl bg-white border border-slate-200 shadow-xs flex items-center justify-between gap-2"
+                                >
+                                  <div className="flex items-center gap-2.5 min-w-0">
+                                    <span
+                                      className="w-3 h-3 rounded-full flex-shrink-0"
+                                      style={{ backgroundColor: t.teamColor || '#4285F4' }}
+                                    />
+                                    <span className="font-bold text-sm text-slate-900 truncate">
+                                      {t.teamName}
+                                    </span>
+                                  </div>
+
+                                  <div>
+                                    {t.isScored ? (
+                                      <span className="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-mono font-black whitespace-nowrap">
+                                        +{t.points} PTS
+                                      </span>
+                                    ) : (
+                                      <span className="px-2 py-0.5 rounded-lg bg-amber-50 text-amber-700 border border-amber-200 text-[11px] font-mono font-bold whitespace-nowrap">
+                                        ⏳ In Progress
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      ))
+                  )}
+                </div>
+
+                {/* Footer */}
+                <div className="pt-2 border-t border-slate-100 flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedGameForTeams(null);
+                      setGameTeamsData(null);
+                    }}
+                    className="px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs"
+                  >
+                    Close
+                  </button>
+                </div>
+
               </div>
             </div>
           )}

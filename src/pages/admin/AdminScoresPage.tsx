@@ -324,7 +324,7 @@ export const AdminScoresPage: React.FC = () => {
                               max="100"
                               value={currentScore}
                               onChange={(e) => handleScoreChange(team.id, e.target.value)}
-                              placeholder="0-100"
+                              placeholder="Marks"
                               className="w-28 px-3 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-900 font-mono font-bold text-center text-lg focus:outline-none focus:ring-2 focus:ring-[#4285F4]"
                             />
                             <button

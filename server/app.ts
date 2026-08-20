@@ -20,6 +20,7 @@ import {
   deleteTeam,
   getTeamHistory,
   getGames,
+  getGameAssignments,
   createGame,
   updateGame,
   deleteGame,
@@ -60,6 +61,7 @@ app.get('/api/leaderboard', getLeaderboard);
 app.get('/api/teams', getTeams);
 app.get('/api/teams/:id/history', getTeamHistory);
 app.get('/api/games', getGames);
+app.get('/api/games/:id/teams', getGameAssignments);
 app.get('/api/rounds', getRounds);
 app.get('/api/rounds/current', getCurrentRound);
 

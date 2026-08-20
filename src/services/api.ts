@@ -75,6 +75,23 @@ export const api = {
 
   // Games (Max 4 Games)
   getGames: () => request<any[]>('/games'),
+  getGameTeams: (id: number) => request<{
+    game: any;
+    totalAssignedCount: number;
+    rounds: Array<{
+      roundId: number;
+      roundNumber: number;
+      roundStatus: string;
+      teams: Array<{
+        teamId: number;
+        teamName: string;
+        teamColor: string;
+        assignedAt: string;
+        points: number | null;
+        isScored: boolean;
+      }>;
+    }>;
+  }>(`/games/${id}/teams`),
   createGame: (data: { gameName: string; icon?: string; color?: string }) => request<any>('/games', {
     method: 'POST',
     body: JSON.stringify(data),
