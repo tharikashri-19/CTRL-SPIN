@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <!-- Outer Glow / Background Ring -->
+  <circle cx="32" cy="32" r="30" fill="#1e293b" />
+  
+  <!-- Slices in Google GDG colors -->
+  <!-- Top Blue Slice -->
+  <path d="M32 32 L32 4 A28 28 0 0 1 60 32 Z" fill="#4285F4" />
+  <!-- Right Red Slice -->
+  <path d="M32 32 L60 32 A28 28 0 0 1 32 60 Z" fill="#EA4335" />
+  <!-- Bottom Yellow Slice -->
+  <path d="M32 32 L32 60 A28 28 0 0 1 4 32 Z" fill="#FBBC04" />
+  <!-- Left Green Slice -->
+  <path d="M32 32 L4 32 A28 28 0 0 1 32 4 Z" fill="#34A853" />
+
+  <!-- Slice Dividers -->
+  <line x1="32" y1="4" x2="32" y2="60" stroke="#ffffff" stroke-width="2.5" />
+  <line x1="4" y1="32" x2="60" y2="32" stroke="#ffffff" stroke-width="2.5" />
+
+  <!-- Outer Ring Border -->
+  <circle cx="32" cy="32" r="28" fill="none" stroke="#ffffff" stroke-width="2" />
+  <circle cx="32" cy="32" r="30" fill="none" stroke="#e2e8f0" stroke-width="1.5" />
+
+  <!-- Center Hub Cap -->
+  <circle cx="32" cy="32" r="10" fill="#ffffff" stroke="#4285F4" stroke-width="2.5" />
+  <circle cx="32" cy="32" r="4.5" fill="#4285F4" />
+  
+  <!-- Pointer Arrow at Top -->
+  <polygon points="32,2 26,10 38,10" fill="#EA4335" stroke="#ffffff" stroke-width="1" />
+</svg>
