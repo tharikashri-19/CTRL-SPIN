@@ -28,8 +28,11 @@ import {
   Unlock,
   Target,
   Rocket,
-  Check
+  Check,
+  Download,
+  FileText
 } from 'lucide-react';
+import { downloadLeaderboardTxt } from '../../utils/exportTxt';
 
 const ROUND_CONTROL_PIN = 'nammathan';
 
@@ -176,7 +179,19 @@ export const AdminRoundPage: React.FC = () => {
       setErrorMsg(null);
       await api.endEvent();
       setShowEndEventModal(false);
-      setSuccessMsg('Event concluded! Final standings published.');
+      setSuccessMsg('Event concluded! Final standings published & leaderboard .txt downloaded.');
+
+      // Automatically generate and download the final leaderboard .txt file
+      try {
+        const res = await api.getLeaderboard();
+        const lb = res?.leaderboard || [];
+        if (lb.length > 0) {
+          downloadLeaderboardTxt(lb, 'CTRL_SPIN_FINAL_LEADERBOARD.txt');
+        }
+      } catch (dlErr) {
+        console.error('Failed to auto-download final leaderboard txt:', dlErr);
+      }
+
       fetchRoundData();
     } catch (err: any) {
       setErrorMsg(err.message || 'Failed to end event.');
@@ -287,16 +302,16 @@ export const AdminRoundPage: React.FC = () => {
       <div className="flex-1 max-w-7xl w-full mx-auto flex flex-col lg:flex-row">
         <AdminSidebar />
 
-        <main className="flex-1 p-4 sm:p-6 space-y-6">
+        <main className="flex-1 p-3 sm:p-6 space-y-4 sm:space-y-6">
           
           {/* Header */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-200 pb-4 gap-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-200 pb-3 sm:pb-4 gap-3 sm:gap-4">
             <div>
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-mono uppercase tracking-widest text-[#4285F4] font-bold">
+              <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                <span className="text-[10px] sm:text-xs font-mono uppercase tracking-widest text-[#4285F4] font-bold">
                   ROUND CONTROL CENTER
                 </span>
-                <span className={`px-2.5 py-0.5 rounded-full border text-xs font-mono font-black ${
+                <span className={`px-2 sm:px-2.5 py-0.5 rounded-full border text-[10px] sm:text-xs font-mono font-black ${
                   eventStatus === 'READY'
                     ? 'bg-slate-100 text-slate-700 border-slate-300'
                     : 'bg-blue-50 text-[#4285F4] border-blue-200'
@@ -304,18 +319,18 @@ export const AdminRoundPage: React.FC = () => {
                   {eventStatus === 'READY' ? 'PRE-EVENT (READY)' : activeRound ? `Round ${activeRound.round_number} of ${totalRounds}` : `Round 0 of ${totalRounds}`}
                 </span>
               </div>
-              <h1 className="text-3xl font-black text-slate-900 tracking-tight mt-1">
+              <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight mt-1">
                 {eventStatus === 'READY'
-                  ? `EVENT READY (${totalRounds} PLANNED ROUNDS)`
+                  ? `EVENT READY (${totalRounds} ROUNDS)`
                   : activeRound
-                  ? `ROUND ${activeRound.round_number} OF ${totalRounds} CONTROL`
-                  : `ROUND CONTROL (${totalRounds} PLANNED ROUNDS)`}
+                  ? `ROUND ${activeRound.round_number} OF ${totalRounds}`
+                  : `ROUND CONTROL (${totalRounds} ROUNDS)`}
               </h1>
             </div>
 
             {/* Main Action Buttons */}
             {eventStatus !== 'EVENT_ENDED' && (
-              <div className="flex items-center gap-2.5 flex-wrap">
+              <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap">
                 {/* Pre-Event State: Start Event button */}
                 {eventStatus === 'READY' && (
                   <button
@@ -435,6 +450,50 @@ export const AdminRoundPage: React.FC = () => {
               >
                 <PlayCircle className="w-4 h-4" /> START EVENT NOW
               </button>
+            </div>
+          )}
+
+          {/* Event Ended Banner with Download Text File Action */}
+          {eventStatus === 'EVENT_ENDED' && (
+            <div className="p-5 rounded-2xl bg-amber-50 border-2 border-amber-300 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm">
+              <div className="flex items-center gap-3.5">
+                <div className="w-12 h-12 rounded-2xl bg-amber-100 border border-amber-300 text-amber-700 flex items-center justify-center font-bold flex-shrink-0">
+                  <Trophy className="w-6 h-6 text-amber-600" />
+                </div>
+                <div>
+                  <h4 className="font-black text-slate-900 text-base flex items-center gap-2">
+                    EVENT CONCLUDED · WINNERS CROWNED
+                  </h4>
+                  <p className="text-xs text-slate-600 font-sans mt-0.5">
+                    The competition is completed. Standings are locked and published to the live board.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <button
+                  onClick={async () => {
+                    try {
+                      const res = await api.getLeaderboard();
+                      const lb = res?.leaderboard || [];
+                      downloadLeaderboardTxt(lb, 'CTRL_SPIN_FINAL_LEADERBOARD.txt');
+                    } catch (e) {
+                      setErrorMsg('Failed to download leaderboard file.');
+                    }
+                  }}
+                  className="bg-white border-2 border-amber-400 hover:bg-amber-100/50 text-slate-900 font-mono font-bold text-xs py-2.5 px-4 rounded-xl flex items-center gap-2 shadow-sm transition-all active:scale-95"
+                >
+                  <FileText className="w-4 h-4 text-[#4285F4]" />
+                  <span>Download Results (.txt)</span>
+                  <Download className="w-4 h-4 text-slate-500" />
+                </button>
+                <Link
+                  to="/leaderboard"
+                  className="btn-gdg-blue text-xs py-2.5 px-4 flex items-center gap-1.5 font-bold"
+                >
+                  <Trophy className="w-4 h-4 text-yellow-300" /> View Live Podium
+                </Link>
+              </div>
             </div>
           )}
 

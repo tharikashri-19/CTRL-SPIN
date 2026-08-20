@@ -232,32 +232,32 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
   const getRankBadge = (rank: number, isTied: boolean) => {
     if (rank === 1) {
       return (
-        <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-amber-400 via-yellow-300 to-amber-200 text-slate-900 font-black flex flex-col items-center justify-center shadow-[0_4px_16px_rgba(251,188,4,0.45)] border border-amber-300 relative group">
-          <Crown className="w-6 h-6 text-amber-950 animate-bounce" />
-          {isTied && <span className="text-[8px] font-mono font-black text-amber-950 uppercase -mt-1">TIE #1</span>}
+        <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-gradient-to-tr from-amber-400 via-yellow-300 to-amber-200 text-slate-900 font-black flex flex-col items-center justify-center shadow-[0_4px_16px_rgba(251,188,4,0.45)] border border-amber-300 relative group flex-shrink-0">
+          <Crown className="w-5 h-5 sm:w-6 sm:h-6 text-amber-950 animate-bounce" />
+          {isTied && <span className="text-[7px] sm:text-[8px] font-mono font-black text-amber-950 uppercase -mt-1">TIE #1</span>}
         </div>
       );
     }
     if (rank === 2) {
       return (
-        <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-slate-200 via-slate-100 to-slate-50 text-slate-800 font-black flex flex-col items-center justify-center shadow-sm border border-slate-300">
-          <Medal className="w-6 h-6 text-slate-600" />
-          {isTied && <span className="text-[8px] font-mono font-black text-slate-600 uppercase -mt-1">TIE #2</span>}
+        <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-gradient-to-tr from-slate-200 via-slate-100 to-slate-50 text-slate-800 font-black flex flex-col items-center justify-center shadow-sm border border-slate-300 flex-shrink-0">
+          <Medal className="w-5 h-5 sm:w-6 sm:h-6 text-slate-600" />
+          {isTied && <span className="text-[7px] sm:text-[8px] font-mono font-black text-slate-600 uppercase -mt-1">TIE #2</span>}
         </div>
       );
     }
     if (rank === 3) {
       return (
-        <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-amber-600 to-amber-500 text-white font-black flex flex-col items-center justify-center shadow-sm border border-amber-400">
-          <Medal className="w-6 h-6 text-amber-100" />
-          {isTied && <span className="text-[8px] font-mono font-black text-amber-100 uppercase -mt-1">TIE #3</span>}
+        <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-gradient-to-tr from-amber-600 to-amber-500 text-white font-black flex flex-col items-center justify-center shadow-sm border border-amber-400 flex-shrink-0">
+          <Medal className="w-5 h-5 sm:w-6 sm:h-6 text-amber-100" />
+          {isTied && <span className="text-[7px] sm:text-[8px] font-mono font-black text-amber-100 uppercase -mt-1">TIE #3</span>}
         </div>
       );
     }
     return (
-      <div className="w-12 h-12 rounded-2xl bg-slate-100 border border-slate-200 text-slate-600 font-mono font-bold flex flex-col items-center justify-center shadow-sm">
-        <span className="text-sm font-black">#{rank}</span>
-        {isTied && <span className="text-[8px] font-mono font-bold text-slate-400 uppercase -mt-0.5">TIE</span>}
+      <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-slate-100 border border-slate-200 text-slate-600 font-mono font-bold flex flex-col items-center justify-center shadow-sm flex-shrink-0">
+        <span className="text-xs sm:text-sm font-black">#{rank}</span>
+        {isTied && <span className="text-[7px] sm:text-[8px] font-mono font-bold text-slate-400 uppercase -mt-0.5">TIE</span>}
       </div>
     );
   };
@@ -521,21 +521,21 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
                 {/* Main Card Content */}
                 <div
                   onClick={() => setExpandedTeamId(isExpanded ? null : entry.teamId)}
-                  className="relative z-10 p-5 flex items-center justify-between cursor-pointer select-none gap-4"
+                  className="relative z-10 p-3 sm:p-5 flex items-center justify-between cursor-pointer select-none gap-2 sm:gap-4"
                 >
-                  <div className="flex items-center gap-4 min-w-0">
+                  <div className="flex items-center gap-2.5 sm:gap-4 min-w-0">
                     {getRankBadge(rank, isTied)}
 
-                    <div className="min-w-0 space-y-1">
-                      <div className="flex items-center gap-2.5 flex-wrap">
-                        <span className="font-black text-xl text-slate-900 tracking-tight truncate">
+                    <div className="min-w-0 space-y-0.5 sm:space-y-1">
+                      <div className="flex items-center gap-1.5 sm:gap-2.5 flex-wrap">
+                        <span className="font-black text-base sm:text-xl text-slate-900 tracking-tight truncate">
                           {entry.teamName}
                         </span>
 
                         {/* Shared Tie Badge */}
                         {isTied && (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-blue-50 text-[#4285F4] border border-blue-200 text-xs font-mono font-bold">
-                            <Users2 className="w-3 h-3" /> Tied #{rank} ({entry.tieCount} Teams)
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-50 text-[#4285F4] border border-blue-200 text-[10px] sm:text-xs font-mono font-bold">
+                            <Users2 className="w-3 h-3" /> Tied #{rank}
                           </span>
                         )}
 
@@ -547,10 +547,10 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
                                 initial={{ scale: 0.6, y: 8, opacity: 0 }}
                                 animate={{ scale: 1, y: 0, opacity: 1 }}
                                 transition={{ type: 'spring', stiffness: 220, damping: 14 }}
-                                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gradient-to-r from-emerald-500 to-green-600 text-white font-mono font-black text-xs shadow-md shadow-emerald-500/25 animate-pulse"
+                                className="inline-flex items-center gap-1 px-2 sm:px-3 py-0.5 sm:py-1 rounded-full bg-gradient-to-r from-emerald-500 to-green-600 text-white font-mono font-black text-[10px] sm:text-xs shadow-md shadow-emerald-500/25 animate-pulse"
                               >
-                                <TrendingUp className="w-3.5 h-3.5 stroke-[3]" />
-                                <span>▲ CLIMBED +{rankShift} {rankShift === 1 ? 'RANK' : 'RANKS'}!</span>
+                                <TrendingUp className="w-3 h-3 sm:w-3.5 sm:h-3.5 stroke-[3]" />
+                                <span>+{rankShift} {rankShift === 1 ? 'RANK' : 'RANKS'}</span>
                               </motion.span>
                             )}
                             {rankShift < 0 && (
@@ -558,9 +558,9 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
                                 initial={{ scale: 0.7, opacity: 0 }}
                                 animate={{ scale: 1, opacity: 1 }}
                                 transition={{ type: 'spring', stiffness: 220, damping: 14 }}
-                                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-xs font-mono font-bold"
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-[10px] sm:text-xs font-mono font-bold"
                               >
-                                <TrendingDown className="w-3.5 h-3.5 text-[#EA4335]" /> ▼ {Math.abs(rankShift)} {Math.abs(rankShift) === 1 ? 'rank' : 'ranks'}
+                                <TrendingDown className="w-3 h-3 text-[#EA4335]" /> -{Math.abs(rankShift)}
                               </motion.span>
                             )}
                           </>
@@ -568,45 +568,46 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
                       </div>
 
                       {/* Latest Round Points Delta Glow Pill */}
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
                         {entry.latestRoundPoints > 0 && (stage === 'DELTA_REVEAL' || stage === 'COUNTING_UP' || stage === 'LEAPFROG' || stage === 'FINAL') && (
                           <motion.span
                             initial={{ scale: 0.5, opacity: 0 }}
                             animate={{ scale: 1, opacity: 1 }}
-                            className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-300 text-xs font-mono font-extrabold shadow-sm"
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md sm:rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-300 text-[10px] sm:text-xs font-mono font-extrabold shadow-sm"
                           >
-                            <Flame className="w-3.5 h-3.5 text-[#EA4335] animate-bounce" />
-                            +{entry.latestRoundPoints} PTS (Round {entry.latestRoundNumber})
+                            <Flame className="w-3 h-3 text-[#EA4335] animate-bounce" />
+                            +{entry.latestRoundPoints} PTS
                           </motion.span>
                         )}
-                        <span className="text-xs text-slate-400 font-mono">
-                          {entry.roundsPlayed || 0} rounds completed
+                        <span className="text-[10px] sm:text-xs text-slate-400 font-mono">
+                          {entry.roundsPlayed || 0} rounds
                         </span>
                       </div>
                     </div>
                   </div>
 
                   {/* Score Number Display */}
-                  <div className="flex items-center gap-5">
+                  <div className="flex items-center gap-2 sm:gap-5 flex-shrink-0">
                     <div className="text-right">
                       <motion.div
                         key={displayScore}
-                        className={`text-3xl sm:text-4xl font-black font-mono tracking-tight ${
+                        className={`text-2xl sm:text-4xl font-black font-mono tracking-tight ${
                           rank === 1 ? 'text-amber-600' : 'text-[#4285F4]'
                         }`}
                       >
                         {displayScore}
                       </motion.div>
-                      <span className="text-[10px] uppercase font-mono tracking-widest text-slate-400 font-bold block">
+                      <span className="text-[8px] sm:text-[10px] uppercase font-mono tracking-widest text-slate-400 font-bold block">
                         TOTAL PTS
                       </span>
                     </div>
 
                     <button
-                      className="p-2 rounded-xl bg-slate-100/80 hover:bg-slate-200 text-slate-500 hover:text-slate-900 transition-all"
+                      type="button"
+                      className="p-1.5 sm:p-2 rounded-xl bg-slate-100/80 hover:bg-slate-200 text-slate-500 hover:text-slate-900 transition-all"
                       title="Toggle Round History"
                     >
-                      {isExpanded ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
+                      {isExpanded ? <ChevronUp className="w-4 h-4 sm:w-5 sm:h-5" /> : <ChevronDown className="w-4 h-4 sm:w-5 sm:h-5" />}
                     </button>
                   </div>
                 </div>

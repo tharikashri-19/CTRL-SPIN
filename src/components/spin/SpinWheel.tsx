@@ -177,19 +177,19 @@ export const SpinWheel: React.FC<SpinWheelProps> = ({
   }, [isSpinning, targetSliceIndex]);
 
   return (
-    <div className="relative flex flex-col items-center justify-center p-2">
+    <div className="relative flex flex-col items-center justify-center p-1 sm:p-2 w-full">
       {/* Top Pointer Indicator */}
-      <div className="z-10 -mb-4 flex flex-col items-center animate-bounce">
-        <div className="w-0 h-0 border-l-[16px] border-l-transparent border-r-[16px] border-r-transparent border-t-[28px] border-t-[#EA4335] filter drop-shadow-[0_4px_6px_rgba(234,67,53,0.4)]" />
+      <div className="z-10 -mb-3 sm:-mb-4 flex flex-col items-center animate-bounce">
+        <div className="w-0 h-0 border-l-[12px] sm:border-l-[16px] border-l-transparent border-r-[12px] sm:border-r-[16px] border-r-transparent border-t-[22px] sm:border-t-[28px] border-t-[#EA4335] filter drop-shadow-[0_4px_6px_rgba(234,67,53,0.4)]" />
       </div>
 
       {/* Canvas Container in Light GDG Card */}
-      <div className="relative p-2 rounded-full bg-white/95 border-2 border-slate-200 shadow-[0_12px_40px_rgba(66,133,244,0.15)]">
+      <div className="relative p-1 sm:p-2 rounded-full bg-white/95 border-2 border-slate-200 shadow-[0_12px_40px_rgba(66,133,244,0.15)] max-w-[300px] xs:max-w-[350px] sm:max-w-[420px] w-full aspect-square flex items-center justify-center">
         <canvas
           ref={canvasRef}
           width={420}
           height={420}
-          className="max-w-full h-auto rounded-full"
+          className="w-full h-full rounded-full block"
         />
       </div>
     </div>

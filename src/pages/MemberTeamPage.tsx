@@ -335,32 +335,32 @@ export const MemberTeamPage: React.FC = () => {
     <div className="min-h-screen flex flex-col bg-transparent text-slate-900">
       <Navbar currentRoundNumber={activeRoundData ? activeRoundData.round_number : currentRoundNumber} />
 
-      <main className="flex-1 max-w-5xl w-full mx-auto px-4 py-8 space-y-8">
+      <main className="flex-1 max-w-5xl w-full mx-auto px-3 sm:px-4 py-4 sm:py-8 space-y-5 sm:space-y-8">
         
         {/* Page Header */}
-        <div className="text-center space-y-2">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#4285F4]/10 border border-[#4285F4]/30 text-[#4285F4] text-xs font-mono font-bold uppercase tracking-widest">
+        <div className="text-center space-y-1.5 sm:space-y-2">
+          <div className="inline-flex items-center gap-1.5 sm:gap-2 px-3 py-1 rounded-full bg-[#4285F4]/10 border border-[#4285F4]/30 text-[#4285F4] text-[10px] sm:text-xs font-mono font-bold uppercase tracking-widest">
             <Users className="w-3.5 h-3.5" /> GDG MEMBER TEAM DASHBOARD
           </div>
-          <h1 className="text-4xl sm:text-5xl font-black text-slate-900 tracking-tight">
+          <h1 className="text-3xl sm:text-5xl font-black text-slate-900 tracking-tight">
             MY TEAM DASHBOARD
           </h1>
-          <p className="text-slate-500 text-sm font-mono">
+          <p className="text-slate-500 text-xs sm:text-sm font-mono px-2">
             Select your team name to view live round allocation status, assigned challenges, and score history.
           </p>
         </div>
 
         {/* Team Selector Dropdown & Quick Chips */}
-        <div className="max-w-xl mx-auto p-6 rounded-2xl glass-panel space-y-4 shadow-sm">
-          <div className="space-y-2">
-            <label className="block text-xs font-mono font-bold uppercase text-slate-500">
+        <div className="max-w-xl mx-auto p-4 sm:p-6 rounded-2xl glass-panel space-y-3 sm:space-y-4 shadow-sm">
+          <div className="space-y-1.5 sm:space-y-2">
+            <label className="block text-[11px] sm:text-xs font-mono font-bold uppercase text-slate-500">
               SELECT YOUR TEAM
             </label>
             <div className="relative">
               <select
                 value={selectedTeamId || ''}
                 onChange={(e) => handleTeamChange(Number(e.target.value))}
-                className="w-full py-3.5 px-4 rounded-xl bg-white border border-slate-300 text-slate-900 font-bold text-lg focus:outline-none focus:ring-2 focus:ring-[#4285F4] cursor-pointer shadow-sm appearance-none"
+                className="w-full py-2.5 sm:py-3.5 px-3.5 sm:px-4 rounded-xl bg-white border border-slate-300 text-slate-900 font-bold text-base sm:text-lg focus:outline-none focus:ring-2 focus:ring-[#4285F4] cursor-pointer shadow-sm appearance-none"
               >
                 {teams.map((team) => (
                   <option key={team.id} value={team.id} className="text-slate-900 font-bold">
@@ -368,7 +368,7 @@ export const MemberTeamPage: React.FC = () => {
                   </option>
                 ))}
               </select>
-              <div className="absolute right-4 top-4 text-[#4285F4] pointer-events-none text-sm">
+              <div className="absolute right-4 top-3.5 sm:top-4 text-[#4285F4] pointer-events-none text-xs sm:text-sm">
                 ▼
               </div>
             </div>
@@ -376,10 +376,10 @@ export const MemberTeamPage: React.FC = () => {
 
           {/* Interactive Team Quick Chips */}
           <div className="pt-1">
-            <span className="block text-[11px] font-mono uppercase font-bold text-slate-400 mb-2">
+            <span className="block text-[10px] sm:text-[11px] font-mono uppercase font-bold text-slate-400 mb-1.5 sm:mb-2">
               QUICK TEAM SELECTION:
             </span>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-1.5 sm:gap-2">
               {teams.map((t) => {
                 const isSelected = t.id === selectedTeamId;
                 return (
@@ -387,7 +387,7 @@ export const MemberTeamPage: React.FC = () => {
                     type="button"
                     key={t.id}
                     onClick={() => handleTeamChange(t.id)}
-                    className={`px-3.5 py-1.5 rounded-xl font-bold text-xs transition-all duration-200 shadow-sm flex items-center gap-1.5 ${
+                    className={`px-3 sm:px-3.5 py-1.5 rounded-xl font-bold text-xs transition-all duration-200 shadow-sm flex items-center gap-1.5 ${
                       isSelected
                         ? 'bg-[#4285F4] text-white shadow-[#4285F4]/30 ring-2 ring-[#4285F4]/40 scale-105'
                         : 'bg-white text-slate-700 border border-slate-200 hover:border-[#4285F4] hover:text-[#4285F4] hover:bg-[#4285F4]/5'
@@ -404,9 +404,9 @@ export const MemberTeamPage: React.FC = () => {
 
         {/* Live Leaderboard Standing Card */}
         {rankStats && (
-          <div className="max-w-2xl mx-auto w-full p-6 rounded-3xl bg-white border-2 border-slate-200 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-5">
-            <div className="flex items-center gap-4 w-full sm:w-auto">
-              <div className={`w-16 h-16 rounded-2xl flex items-center justify-center font-black text-2xl shadow-sm flex-shrink-0 ${
+          <div className="max-w-2xl mx-auto w-full p-4 sm:p-6 rounded-2xl sm:rounded-3xl bg-white border-2 border-slate-200 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4 sm:gap-5">
+            <div className="flex items-center gap-3 sm:gap-4 w-full sm:w-auto">
+              <div className={`w-13 h-13 sm:w-16 sm:h-16 rounded-2xl flex items-center justify-center font-black text-xl sm:text-2xl shadow-sm flex-shrink-0 p-2.5 ${
                 rankStats.rank === 1
                   ? 'bg-amber-100 text-amber-900 border-2 border-amber-300 ring-2 ring-amber-200/60'
                   : rankStats.rank === 2
@@ -416,19 +416,19 @@ export const MemberTeamPage: React.FC = () => {
                   : 'bg-blue-50 text-[#4285F4] border-2 border-blue-200'
               }`}>
                 {rankStats.rank === 1 ? (
-                  <Crown className="w-8 h-8 text-amber-500" />
+                  <Crown className="w-7 h-7 sm:w-8 sm:h-8 text-amber-500" />
                 ) : rankStats.rank === 2 ? (
-                  <Medal className="w-8 h-8 text-slate-400" />
+                  <Medal className="w-7 h-7 sm:w-8 sm:h-8 text-slate-400" />
                 ) : rankStats.rank === 3 ? (
-                  <Medal className="w-8 h-8 text-amber-700" />
+                  <Medal className="w-7 h-7 sm:w-8 sm:h-8 text-amber-700" />
                 ) : (
                   `#${rankStats.rank}`
                 )}
               </div>
 
               <div>
-                <div className="flex items-center gap-2">
-                  <span className={`px-2.5 py-0.5 rounded-full text-xs font-mono font-extrabold uppercase tracking-wide inline-flex items-center gap-1.5 ${
+                <div className="flex items-center gap-1.5 sm:gap-2">
+                  <span className={`px-2 sm:px-2.5 py-0.5 rounded-full text-[10px] sm:text-xs font-mono font-extrabold uppercase tracking-wide inline-flex items-center gap-1.5 ${
                     rankStats.rank === 1
                       ? 'bg-amber-100 text-amber-900 border border-amber-300'
                       : rankStats.rank === 2
@@ -439,27 +439,27 @@ export const MemberTeamPage: React.FC = () => {
                   }`}>
                     {rankStats.rank === 1 ? (
                       <>
-                        <Crown className="w-3.5 h-3.5 text-amber-600" /> 1ST PLACE CURRENT LEADER
+                        <Crown className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-amber-600" /> 1ST PLACE LEADER
                       </>
                     ) : rankStats.rank === 2 ? (
                       <>
-                        <Medal className="w-3.5 h-3.5 text-slate-500" /> 2ND PLACE STANDING
+                        <Medal className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-slate-500" /> 2ND PLACE
                       </>
                     ) : rankStats.rank === 3 ? (
                       <>
-                        <Medal className="w-3.5 h-3.5 text-amber-700" /> 3RD PLACE STANDING
+                        <Medal className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-amber-700" /> 3RD PLACE
                       </>
                     ) : (
                       <>
-                        <TrendingUp className="w-3.5 h-3.5 text-[#4285F4]" /> RANK #{rankStats.rank} OF {rankStats.totalTeams} TEAMS
+                        <TrendingUp className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#4285F4]" /> RANK #{rankStats.rank} OF {rankStats.totalTeams}
                       </>
                     )}
                   </span>
                 </div>
-                <h3 className="text-2xl font-black text-slate-900 tracking-tight mt-1">
+                <h3 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight mt-0.5">
                   {selectedTeamName}
                 </h3>
-                <p className="text-xs text-slate-500 font-mono mt-0.5">
+                <p className="text-[11px] sm:text-xs text-slate-500 font-mono mt-0.5">
                   {rankStats.rank === 1
                     ? 'Currently leading the competition in 1st place!'
                     : rankStats.gapToLeader > 0
@@ -470,9 +470,9 @@ export const MemberTeamPage: React.FC = () => {
             </div>
 
             {/* Cumulative Score & Live Leaderboard Link */}
-            <div className="flex sm:flex-col items-center sm:items-end justify-between w-full sm:w-auto gap-2 border-t sm:border-t-0 border-slate-100 pt-3 sm:pt-0">
+            <div className="flex sm:flex-col items-center sm:items-end justify-between w-full sm:w-auto gap-2 border-t sm:border-t-0 border-slate-100 pt-2.5 sm:pt-0">
               <div className="text-left sm:text-right">
-                <span className="text-[10px] font-mono font-bold uppercase text-slate-400 block">TOTAL SCORE</span>
+                <span className="text-[9px] sm:text-[10px] font-mono font-bold uppercase text-slate-400 block">TOTAL SCORE</span>
                 <span className="text-2xl sm:text-3xl font-black font-mono text-[#4285F4]">
                   {rankStats.totalScore} PTS
                 </span>
@@ -481,7 +481,7 @@ export const MemberTeamPage: React.FC = () => {
                 to="/leaderboard"
                 className="btn-gdg-outline text-xs py-1.5 px-3 flex items-center gap-1.5 font-bold hover:bg-[#4285F4] hover:text-white transition-all shadow-sm"
               >
-                <Trophy className="w-3.5 h-3.5 text-[#FBBC04]" /> Full Standings <ArrowRight className="w-3 h-3" />
+                <Trophy className="w-3.5 h-3.5 text-[#FBBC04]" /> Standings <ArrowRight className="w-3 h-3" />
               </Link>
             </div>
           </div>

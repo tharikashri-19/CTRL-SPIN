@@ -17,8 +17,11 @@ import {
   Info,
   CheckCircle2,
   Disc,
-  Target
+  Target,
+  Download,
+  FileText
 } from 'lucide-react';
+import { downloadLeaderboardTxt } from '../../utils/exportTxt';
 
 export const AdminScoresPage: React.FC = () => {
   const [currentRoundData, setCurrentRoundData] = useState<any>(null);
@@ -166,10 +169,28 @@ export const AdminScoresPage: React.FC = () => {
             </div>
 
             {activeRound && (
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      const res = await api.getLeaderboard();
+                      const lb = res?.leaderboard || [];
+                      downloadLeaderboardTxt(lb, `CTRL_SPIN_ROUND_${activeRound.round_number}_LEADERBOARD.txt`);
+                    } catch (e) {
+                      setErrorMsg('Failed to export leaderboard text file.');
+                    }
+                  }}
+                  className="bg-white border border-slate-300 hover:border-[#4285F4] text-slate-700 hover:text-[#4285F4] font-mono font-bold text-xs py-2.5 px-3.5 rounded-xl flex items-center gap-1.5 shadow-sm transition-all active:scale-95"
+                >
+                  <FileText className="w-3.5 h-3.5 text-[#4285F4]" />
+                  <span>Export .txt</span>
+                  <Download className="w-3.5 h-3.5 text-slate-400" />
+                </button>
+
                 <button
                   onClick={handleOpenPreview}
-                  className="btn-gdg-blue flex items-center gap-2"
+                  className="btn-gdg-blue flex items-center gap-2 text-xs py-2.5 px-4"
                 >
                   <Eye className="w-4 h-4" />
                   PREVIEW & SUBMIT ROUND

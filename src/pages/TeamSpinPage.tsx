@@ -120,33 +120,33 @@ export const TeamSpinPage: React.FC = () => {
       <div className="flex-1 max-w-7xl w-full mx-auto flex flex-col lg:flex-row">
         {isAdminLoggedIn && <AdminSidebar />}
 
-        <main className="flex-1 p-4 sm:p-6 space-y-6 flex flex-col items-center">
+        <main className="flex-1 p-3 sm:p-6 space-y-4 sm:space-y-6 flex flex-col items-center">
           
           {/* Header */}
-          <div className="w-full text-center space-y-2 border-b border-slate-200 pb-4">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#4285F4]/10 border border-[#4285F4]/30 text-[#4285F4] text-xs font-mono font-bold uppercase tracking-widest">
+          <div className="w-full text-center space-y-1.5 sm:space-y-2 border-b border-slate-200 pb-3 sm:pb-4">
+            <div className="inline-flex items-center gap-1.5 sm:gap-2 px-3 py-1 rounded-full bg-[#4285F4]/10 border border-[#4285F4]/30 text-[#4285F4] text-[10px] sm:text-xs font-mono font-bold uppercase tracking-widest">
               <Disc className="w-3.5 h-3.5 animate-spin-slow" /> GDG WHEEL CONTROL — ROUND {activeRound?.round_number || 1}
             </div>
-            <h1 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">
+            <h1 className="text-2xl sm:text-4xl font-black text-slate-900 tracking-tight">
               TEAM WHEEL SPIN & ALLOCATION
             </h1>
-            <p className="text-slate-500 text-sm font-sans max-w-xl mx-auto">
+            <p className="text-slate-500 text-xs sm:text-sm font-sans max-w-xl mx-auto px-2">
               Spin the wheel to allocate games. Features automatic rule enforcement (no consecutive repeats + fair game balancing) and optional re-spinning before saving.
             </p>
           </div>
 
           {/* Rules Banner */}
-          <div className="w-full max-w-2xl p-3.5 rounded-2xl bg-white border border-slate-200 shadow-sm flex flex-wrap items-center justify-around gap-2 text-xs font-mono text-slate-600">
-            <span className="flex items-center gap-1.5 font-bold text-[#4285F4]">
-              <RotateCcw className="w-3.5 h-3.5 text-[#4285F4]" /> No Consecutive Repeats
+          <div className="w-full max-w-2xl p-2.5 sm:p-3.5 rounded-xl sm:rounded-2xl bg-white border border-slate-200 shadow-sm flex flex-wrap items-center justify-around gap-1.5 sm:gap-2 text-[11px] sm:text-xs font-mono text-slate-600">
+            <span className="flex items-center gap-1 font-bold text-[#4285F4]">
+              <RotateCcw className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#4285F4]" /> No Repeats
             </span>
             <span className="text-slate-300">|</span>
-            <span className="flex items-center gap-1.5 font-bold text-[#34A853]">
-              <Scale className="w-3.5 h-3.5 text-[#34A853]" /> Fair Balanced Allocation
+            <span className="flex items-center gap-1 font-bold text-[#34A853]">
+              <Scale className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#34A853]" /> Fair Allocation
             </span>
             <span className="text-slate-300">|</span>
-            <span className="flex items-center gap-1.5 font-bold text-[#FBBC04]">
-              <Target className="w-3.5 h-3.5 text-[#FBBC04]" /> Re-Spin Option Supported
+            <span className="flex items-center gap-1 font-bold text-[#FBBC04]">
+              <Target className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#FBBC04]" /> Re-Spin Option
             </span>
           </div>
 
