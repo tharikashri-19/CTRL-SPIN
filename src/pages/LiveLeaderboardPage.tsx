@@ -4,6 +4,7 @@ import { LeaderboardTable } from '../components/leaderboard/LeaderboardTable';
 import { WinnerCeremony } from '../components/leaderboard/WinnerCeremony';
 import { api } from '../services/api';
 import { getSocket } from '../services/socket';
+import { supabase } from '../services/supabase';
 import { LeaderboardEntry } from '../types';
 import { Trophy, Sparkles, Activity, RefreshCw, Flame, BarChart3 } from 'lucide-react';
 import { soundFx } from '../services/sound';
@@ -18,20 +19,22 @@ export const LiveLeaderboardPage: React.FC = () => {
   const fetchLeaderboard = async () => {
     try {
       const data = await api.getLeaderboard();
-      setEventData(data.event);
+      if (data.event) setEventData(data.event);
 
-      setLeaderboard((prev) => {
-        if (prev.length > 0) {
-          setPreviousLeaderboard(prev);
-          // Check if rank 1 changed
-          if (data.leaderboard.length > 0 && prev.length > 0 && data.leaderboard[0].teamId !== prev[0].teamId) {
-            setHighlightNewLeader(true);
-            soundFx.playFanfare();
-            setTimeout(() => setHighlightNewLeader(false), 8000);
+      if (data.leaderboard) {
+        setLeaderboard((prev) => {
+          if (prev.length > 0) {
+            setPreviousLeaderboard(prev);
+            // Check if rank 1 changed
+            if (data.leaderboard.length > 0 && prev.length > 0 && data.leaderboard[0].teamId !== prev[0].teamId) {
+              setHighlightNewLeader(true);
+              soundFx.playFanfare();
+              setTimeout(() => setHighlightNewLeader(false), 8000);
+            }
           }
-        }
-        return data.leaderboard;
-      });
+          return data.leaderboard;
+        });
+      }
     } catch (err) {
       console.error('Failed to load leaderboard:', err);
     } finally {
@@ -42,10 +45,11 @@ export const LiveLeaderboardPage: React.FC = () => {
   useEffect(() => {
     fetchLeaderboard();
 
+    // 1. Socket.IO Realtime Listeners
     const socket = getSocket();
     
-    socket.on('ROUND_SUBMITTED', (payload: any) => {
-      if (payload.leaderboard) {
+    const handleLeaderboardPayload = (payload: any) => {
+      if (payload?.leaderboard) {
         setLeaderboard((prev) => {
           setPreviousLeaderboard(prev);
           if (prev.length > 0 && payload.leaderboard.length > 0 && prev[0].teamId !== payload.leaderboard[0].teamId) {
@@ -58,23 +62,70 @@ export const LiveLeaderboardPage: React.FC = () => {
       } else {
         fetchLeaderboard();
       }
-    });
+    };
 
-    socket.on('SCORE_SAVED', fetchLeaderboard);
+    socket.on('ROUND_SUBMITTED', handleLeaderboardPayload);
+    socket.on('LEADERBOARD_UPDATED', handleLeaderboardPayload);
+    socket.on('SCORE_SAVED', handleLeaderboardPayload);
     socket.on('ROUND_STARTED', fetchLeaderboard);
     socket.on('ROUND_STOPPED', fetchLeaderboard);
     socket.on('EVENT_ENDED', fetchLeaderboard);
     socket.on('EVENT_RESET', fetchLeaderboard);
     socket.on('EVENT_UPDATED', fetchLeaderboard);
+    socket.on('TEAMS_UPDATED', fetchLeaderboard);
+    socket.on('TEAM_SPUN', fetchLeaderboard);
+
+    // 2. Supabase Realtime Channel (instant database updates across mobile & web clients)
+    const channel = supabase
+      .channel('live-leaderboard-sync')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'scores' }, () => {
+        fetchLeaderboard();
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'rounds' }, () => {
+        fetchLeaderboard();
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'events' }, () => {
+        fetchLeaderboard();
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'teams' }, () => {
+        fetchLeaderboard();
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'assignments' }, () => {
+        fetchLeaderboard();
+      })
+      .subscribe();
+
+    // 3. Cross-Tab Synchronization (BroadcastChannel)
+    let bc: BroadcastChannel | null = null;
+    try {
+      bc = new BroadcastChannel('ctrl_spin_realtime');
+      bc.onmessage = () => {
+        fetchLeaderboard();
+      };
+    } catch (e) {
+      // Ignored if unsupported
+    }
+
+    // 4. Reliable Mobile Heartbeat Polling (every 2.5s)
+    const intervalId = setInterval(() => {
+      fetchLeaderboard();
+    }, 2500);
 
     return () => {
-      socket.off('ROUND_SUBMITTED');
-      socket.off('SCORE_SAVED', fetchLeaderboard);
+      socket.off('ROUND_SUBMITTED', handleLeaderboardPayload);
+      socket.off('LEADERBOARD_UPDATED', handleLeaderboardPayload);
+      socket.off('SCORE_SAVED', handleLeaderboardPayload);
       socket.off('ROUND_STARTED', fetchLeaderboard);
       socket.off('ROUND_STOPPED', fetchLeaderboard);
       socket.off('EVENT_ENDED', fetchLeaderboard);
       socket.off('EVENT_RESET', fetchLeaderboard);
       socket.off('EVENT_UPDATED', fetchLeaderboard);
+      socket.off('TEAMS_UPDATED', fetchLeaderboard);
+      socket.off('TEAM_SPUN', fetchLeaderboard);
+
+      supabase.removeChannel(channel);
+      if (bc) bc.close();
+      clearInterval(intervalId);
     };
   }, []);
 

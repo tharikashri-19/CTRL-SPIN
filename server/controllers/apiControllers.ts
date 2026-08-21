@@ -185,8 +185,23 @@ export async function updateEventSettings(req: Request, res: Response) {
   }
 
   const updatedTotal = totalRounds !== undefined ? Number(totalRounds) : (event.total_rounds || 3);
-  broadcastEvent('EVENT_UPDATED', { totalRounds: updatedTotal });
-  return res.json({ message: 'Settings updated in Supabase successfully.', totalRounds: updatedTotal });
+  const updatedMinScore = minScore !== undefined ? Number(minScore) : (event.min_score ?? 0);
+  const updatedMaxScore = maxScore !== undefined ? Number(maxScore) : (event.max_score ?? 100);
+
+  broadcastEvent('EVENT_UPDATED', {
+    eventName: eventName || event.event_name,
+    totalRounds: updatedTotal,
+    minScore: updatedMinScore,
+    maxScore: updatedMaxScore,
+    minGameAssignments: minGameAssignments ?? event.min_game_assignments
+  });
+
+  return res.json({
+    message: 'Settings updated in Supabase successfully.',
+    totalRounds: updatedTotal,
+    minScore: updatedMinScore,
+    maxScore: updatedMaxScore
+  });
 }
 
 // ----------------------------------------------------
@@ -228,19 +243,35 @@ export async function createTeam(req: Request, res: Response) {
     return res.status(400).json({ error: 'Team name is required.' });
   }
 
+  const trimmedName = teamName.trim();
+
+  // Check if team name already exists (case-insensitive)
+  const { data: existingTeam } = await supabase
+    .from('teams')
+    .select('id, team_name')
+    .ilike('team_name', trimmedName)
+    .maybeSingle();
+
+  if (existingTeam) {
+    return res.status(400).json({ error: 'team name already registered choose new' });
+  }
+
   const colors = ['#4285F4', '#EA4335', '#FBBC04', '#34A853'];
   const randomColor = colors[Math.floor(Math.random() * colors.length)];
 
   const { data: team, error } = await supabase
     .from('teams')
     .insert({
-      team_name: teamName.trim(),
+      team_name: trimmedName,
       color: randomColor
     })
     .select()
     .single();
 
   if (error) {
+    if (error.code === '23505' || error.message?.toLowerCase().includes('unique') || error.message?.toLowerCase().includes('duplicate')) {
+      return res.status(400).json({ error: 'team name already registered choose new' });
+    }
     return res.status(400).json({ error: error.message || 'Failed to create team in Supabase.' });
   }
 
@@ -255,12 +286,31 @@ export async function updateTeam(req: Request, res: Response) {
     return res.status(400).json({ error: 'Team name is required.' });
   }
 
+  const trimmedName = teamName.trim();
+
+  // Check if another team has this name (case-insensitive)
+  const { data: existingTeam } = await supabase
+    .from('teams')
+    .select('id, team_name')
+    .ilike('team_name', trimmedName)
+    .neq('id', id)
+    .maybeSingle();
+
+  if (existingTeam) {
+    return res.status(400).json({ error: 'team name already registered choose new' });
+  }
+
   const { error } = await supabase
     .from('teams')
-    .update({ team_name: teamName.trim() })
+    .update({ team_name: trimmedName })
     .eq('id', id);
 
-  if (error) return res.status(400).json({ error: error.message });
+  if (error) {
+    if (error.code === '23505' || error.message?.toLowerCase().includes('unique') || error.message?.toLowerCase().includes('duplicate')) {
+      return res.status(400).json({ error: 'team name already registered choose new' });
+    }
+    return res.status(400).json({ error: error.message });
+  }
 
   broadcastEvent('TEAMS_UPDATED', {});
   return res.json({ message: 'Team updated successfully in Supabase.' });
@@ -515,6 +565,14 @@ export async function getCurrentRound(req: Request, res: Response) {
     return res.json({
       activeRound: null,
       eventStatus: event.status,
+      event: {
+        id: event.id,
+        event_name: event.event_name,
+        min_score: event.min_score ?? 0,
+        max_score: event.max_score ?? 100,
+        min_game_assignments: event.min_game_assignments ?? 3,
+        status: event.status
+      },
       allTeams: allTeams || [],
       assignments: [],
       scores: []
@@ -553,6 +611,14 @@ export async function getCurrentRound(req: Request, res: Response) {
   return res.json({
     activeRound,
     eventStatus: event.status,
+    event: {
+      id: event.id,
+      event_name: event.event_name,
+      min_score: event.min_score ?? 0,
+      max_score: event.max_score ?? 100,
+      min_game_assignments: event.min_game_assignments ?? 3,
+      status: event.status
+    },
     allTeams: allTeams || [],
     assignments: detailedAssignments,
     scores: detailedScores
@@ -792,18 +858,35 @@ export async function saveScore(req: Request, res: Response) {
     });
   }
 
-  await supabase
+  const minScore = event.min_score !== undefined && event.min_score !== null ? Number(event.min_score) : 0;
+  const maxScore = event.max_score !== undefined && event.max_score !== null ? Number(event.max_score) : 100;
+  const pts = Number(points);
+  if (isNaN(pts) || pts < minScore || pts > maxScore) {
+    return res.status(400).json({
+      error: `Points must be a valid number between ${minScore} and ${maxScore}.`
+    });
+  }
+
+  const { error: insErr } = await supabase
     .from('scores')
     .insert({
       event_id: event.id,
       round_id: roundId,
       team_id: teamId,
       game_id: gameId,
-      points: Number(points)
+      points: pts
     });
 
-  broadcastEvent('SCORE_SAVED', { roundId, teamId, points: Number(points) });
-  return res.json({ message: 'Score successfully recorded and locked in Supabase.' });
+  if (insErr) {
+    return res.status(400).json({ error: insErr.message || 'Failed to record score in Supabase.' });
+  }
+
+  // Fetch updated leaderboard data to broadcast immediately
+  const lbData = await fetchLeaderboardData(event.id);
+
+  broadcastEvent('SCORE_SAVED', { roundId, teamId, points: pts, leaderboard: lbData });
+  broadcastEvent('LEADERBOARD_UPDATED', { leaderboard: lbData });
+  return res.json({ message: 'Score successfully recorded and locked in Supabase.', leaderboard: lbData });
 }
 
 export async function getLeaderboardPreview(req: Request, res: Response) {

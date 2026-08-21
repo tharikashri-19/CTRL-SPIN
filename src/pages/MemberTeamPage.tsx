@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Navbar } from '../components/common/Navbar';
 import { api } from '../services/api';
 import { getSocket } from '../services/socket';
+import { supabase } from '../services/supabase';
 import { Team, LeaderboardEntry } from '../types';
 import {
   Users,
@@ -147,6 +148,26 @@ export const MemberTeamPage: React.FC = () => {
     socket.on('EVENT_UPDATED', handleGlobalEvent);
     socket.on('EVENT_ENDED', handleGlobalEvent);
     socket.on('EVENT_RESET', handleGlobalEvent);
+    socket.on('TEAMS_UPDATED', handleGlobalEvent);
+
+    // Supabase Realtime Channel for mobile synchronization
+    const channel = supabase
+      .channel('member-team-sync')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'scores' }, refresh)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'assignments' }, refresh)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'rounds' }, handleGlobalEvent)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'events' }, handleGlobalEvent)
+      .subscribe();
+
+    // Cross-tab channel
+    let bc: BroadcastChannel | null = null;
+    try {
+      bc = new BroadcastChannel('ctrl_spin_realtime');
+      bc.onmessage = refresh;
+    } catch (e) {}
+
+    // Auto sync heartbeat (every 3s)
+    const intervalId = setInterval(refresh, 3000);
 
     return () => {
       socket.off('TEAM_SPUN', refresh);
@@ -157,6 +178,11 @@ export const MemberTeamPage: React.FC = () => {
       socket.off('EVENT_UPDATED', handleGlobalEvent);
       socket.off('EVENT_ENDED', handleGlobalEvent);
       socket.off('EVENT_RESET', handleGlobalEvent);
+      socket.off('TEAMS_UPDATED', handleGlobalEvent);
+
+      supabase.removeChannel(channel);
+      if (bc) bc.close();
+      clearInterval(intervalId);
     };
   }, []);
 

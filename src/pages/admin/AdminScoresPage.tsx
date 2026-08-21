@@ -22,11 +22,14 @@ import {
   FileText
 } from 'lucide-react';
 import { downloadLeaderboardTxt } from '../../utils/exportTxt';
+import { getSocket } from '../../services/socket';
 
 export const AdminScoresPage: React.FC = () => {
   const [currentRoundData, setCurrentRoundData] = useState<any>(null);
   const [scoresInput, setScoresInput] = useState<{ [teamId: number]: string }>({});
   const [lockedScores, setLockedScores] = useState<{ [teamId: number]: number }>({});
+  const [minScore, setMinScore] = useState<number>(0);
+  const [maxScore, setMaxScore] = useState<number>(100);
   
   const [previewData, setPreviewData] = useState<any | null>(null);
   const [showPreviewModal, setShowPreviewModal] = useState(false);
@@ -40,6 +43,11 @@ export const AdminScoresPage: React.FC = () => {
       setLoading(true);
       const data = await api.getCurrentRound();
       setCurrentRoundData(data);
+
+      if (data.event) {
+        setMinScore(data.event.min_score !== undefined ? Number(data.event.min_score) : 0);
+        setMaxScore(data.event.max_score !== undefined ? Number(data.event.max_score) : 100);
+      }
 
       const existingScores: { [teamId: number]: number } = {};
       const inputs: { [teamId: number]: string } = {};
@@ -61,6 +69,40 @@ export const AdminScoresPage: React.FC = () => {
 
   useEffect(() => {
     fetchRoundScores();
+
+    const socket = getSocket();
+
+    const handleEventUpdated = (payload: any) => {
+      if (payload?.minScore !== undefined) setMinScore(Number(payload.minScore));
+      if (payload?.maxScore !== undefined) setMaxScore(Number(payload.maxScore));
+      fetchRoundScores();
+    };
+
+    socket.on('EVENT_UPDATED', handleEventUpdated);
+    socket.on('ROUND_STARTED', fetchRoundScores);
+    socket.on('ROUND_STOPPED', fetchRoundScores);
+    socket.on('TEAM_SPUN', fetchRoundScores);
+    socket.on('TEAMS_UPDATED', fetchRoundScores);
+
+    // Cross-tab broadcast listener
+    let bc: BroadcastChannel | null = null;
+    try {
+      bc = new BroadcastChannel('ctrl_spin_realtime');
+      bc.onmessage = (e) => {
+        if (e.data?.type === 'EVENT_UPDATED' || e.data?.type === 'SCORE_SAVED') {
+          fetchRoundScores();
+        }
+      };
+    } catch (e) {}
+
+    return () => {
+      socket.off('EVENT_UPDATED', handleEventUpdated);
+      socket.off('ROUND_STARTED', fetchRoundScores);
+      socket.off('ROUND_STOPPED', fetchRoundScores);
+      socket.off('TEAM_SPUN', fetchRoundScores);
+      socket.off('TEAMS_UPDATED', fetchRoundScores);
+      if (bc) bc.close();
+    };
   }, []);
 
   const handleScoreChange = (teamId: number, val: string) => {
@@ -71,7 +113,7 @@ export const AdminScoresPage: React.FC = () => {
     }));
   };
 
-  // Save mark for individual team (Validation: MUST be assigned on wheel first & locks permanently)
+  // Save mark for individual team (Validation: MUST be assigned on wheel first & within minScore-maxScore range)
   const handleSaveIndividualScore = async (teamId: number, hasAssignment: boolean) => {
     if (!currentRoundData?.activeRound) return;
     
@@ -87,13 +129,13 @@ export const AdminScoresPage: React.FC = () => {
 
     const valStr = scoresInput[teamId];
     if (valStr === undefined || valStr.trim() === '') {
-      setErrorMsg('Please enter a valid point value (0 - 100).');
+      setErrorMsg(`Please enter a valid point value (${minScore} - ${maxScore}).`);
       return;
     }
 
     const points = parseInt(valStr, 10);
-    if (isNaN(points) || points < 0 || points > 100) {
-      setErrorMsg('Points must be a number between 0 and 100.');
+    if (isNaN(points) || points < minScore || points > maxScore) {
+      setErrorMsg(`Points must be a number between ${minScore} and ${maxScore}.`);
       return;
     }
 
@@ -102,6 +144,13 @@ export const AdminScoresPage: React.FC = () => {
       setErrorMsg(null);
 
       await api.saveScore(currentRoundData.activeRound.id, teamId, points);
+
+      // Broadcast to cross-tab channel for instant local tab update
+      try {
+        const bc = new BroadcastChannel('ctrl_spin_realtime');
+        bc.postMessage({ type: 'SCORE_SAVED', roundId: currentRoundData.activeRound.id, teamId, points });
+        bc.close();
+      } catch (e) {}
 
       setSuccessMsg(`Marks (${points} PTS) successfully entered and locked!`);
       setTimeout(() => setSuccessMsg(null), 3000);
@@ -219,7 +268,7 @@ export const AdminScoresPage: React.FC = () => {
             <div className="flex items-center gap-2.5">
               <Info className="w-4 h-4 text-[#4285F4] flex-shrink-0" />
               <span>
-                <strong>Validation Enforced:</strong> Teams <strong>must spin and be assigned on the wheel</strong> before marks can be entered. Once saved, marks are <strong>permanently locked</strong>.
+                <strong>Validation Enforced:</strong> Teams <strong>must spin and be assigned on the wheel</strong> before marks can be entered. Allowed marks: <strong>{minScore} to {maxScore} PTS</strong> (configured in Settings). Once saved, marks are <strong>permanently locked</strong>.
               </span>
             </div>
 
@@ -247,7 +296,7 @@ export const AdminScoresPage: React.FC = () => {
                   PARTICIPATING TEAMS ({allTeams.length})
                 </span>
                 <span className="text-xs font-mono font-bold uppercase text-slate-400">
-                  MARKS (0 - 100 PTS) · LOCKED AFTER SAVE
+                  MARKS ({minScore} - {maxScore} PTS) · LOCKED AFTER SAVE
                 </span>
               </div>
 
@@ -320,11 +369,11 @@ export const AdminScoresPage: React.FC = () => {
                           <div className="flex items-center gap-2">
                             <input
                               type="number"
-                              min="0"
-                              max="100"
+                              min={minScore}
+                              max={maxScore}
                               value={currentScore}
                               onChange={(e) => handleScoreChange(team.id, e.target.value)}
-                              placeholder="Marks"
+                              placeholder={`${minScore}-${maxScore}`}
                               className="w-28 px-3 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-900 font-mono font-bold text-center text-lg focus:outline-none focus:ring-2 focus:ring-[#4285F4]"
                             />
                             <button

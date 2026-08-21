@@ -9,6 +9,8 @@ export const AdminTeamsPage: React.FC = () => {
   const [teams, setTeams] = useState<Team[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [newTeamName, setNewTeamName] = useState('');
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
   
   const [editingTeamId, setEditingTeamId] = useState<number | null>(null);
   const [editingName, setEditingName] = useState('');
@@ -34,25 +36,48 @@ export const AdminTeamsPage: React.FC = () => {
 
   const handleAddTeam = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newTeamName.trim()) return;
+    const name = newTeamName.trim();
+    if (!name) return;
+
+    // Check if team name already exists (case-insensitive)
+    const isDuplicate = teams.some(t => t.team_name.trim().toLowerCase() === name.toLowerCase());
+    if (isDuplicate) {
+      setErrorMsg('team name already registered choose new');
+      return;
+    }
 
     try {
-      await api.createTeam(newTeamName.trim());
+      setErrorMsg(null);
+      await api.createTeam(name);
       setNewTeamName('');
+      setSuccessMsg(`Team "${name}" registered successfully!`);
+      setTimeout(() => setSuccessMsg(null), 3500);
       fetchTeams();
     } catch (err: any) {
-      alert(err.message || 'Failed to add team.');
+      setErrorMsg(err.message || 'Failed to add team.');
     }
   };
 
   const handleUpdateTeam = async (id: number) => {
-    if (!editingName.trim()) return;
+    const name = editingName.trim();
+    if (!name) return;
+
+    // Check duplicate
+    const isDuplicate = teams.some(t => t.id !== id && t.team_name.trim().toLowerCase() === name.toLowerCase());
+    if (isDuplicate) {
+      setErrorMsg('team name already registered choose new');
+      return;
+    }
+
     try {
-      await api.updateTeam(id, editingName.trim());
+      setErrorMsg(null);
+      await api.updateTeam(id, name);
       setEditingTeamId(null);
+      setSuccessMsg(`Team updated to "${name}" successfully!`);
+      setTimeout(() => setSuccessMsg(null), 3500);
       fetchTeams();
     } catch (err: any) {
-      alert(err.message || 'Failed to update team.');
+      setErrorMsg(err.message || 'Failed to update team.');
     }
   };
 
@@ -103,6 +128,31 @@ export const AdminTeamsPage: React.FC = () => {
               </p>
             </div>
           </div>
+
+          {/* Error and Success Notifications */}
+          {errorMsg && (
+            <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm font-bold flex items-center justify-between gap-2 animate-in fade-in duration-200">
+              <div className="flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse" />
+                <span>{errorMsg}</span>
+              </div>
+              <button onClick={() => setErrorMsg(null)} className="text-rose-500 hover:text-rose-700">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          )}
+
+          {successMsg && (
+            <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm font-bold flex items-center justify-between gap-2 animate-in fade-in duration-200">
+              <div className="flex items-center gap-2">
+                <Check className="w-4 h-4 text-emerald-600" />
+                <span>{successMsg}</span>
+              </div>
+              <button onClick={() => setSuccessMsg(null)} className="text-emerald-600 hover:text-emerald-800">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          )}
 
           {/* Add Team Form */}
           <form onSubmit={handleAddTeam} className="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm flex flex-col sm:flex-row gap-3">

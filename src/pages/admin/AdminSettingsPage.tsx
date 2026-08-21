@@ -45,6 +45,12 @@ export const AdminSettingsPage: React.FC = () => {
         minScore,
         maxScore
       });
+      try {
+        const bc = new BroadcastChannel('ctrl_spin_realtime');
+        bc.postMessage({ type: 'EVENT_UPDATED', minScore, maxScore, eventName });
+        bc.close();
+      } catch (err) {}
+
       setMessage('Event settings updated successfully.');
       setTimeout(() => setMessage(null), 4000);
     } catch (err: any) {
@@ -61,6 +67,12 @@ export const AdminSettingsPage: React.FC = () => {
 
     try {
       await api.resetEvent();
+      try {
+        const bc = new BroadcastChannel('ctrl_spin_realtime');
+        bc.postMessage({ type: 'EVENT_RESET' });
+        bc.close();
+      } catch (err) {}
+
       setShowResetModal(false);
       setResetPassword('');
       setResetError(null);
