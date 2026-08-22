@@ -1065,3 +1065,100 @@ export async function getLeaderboard(req: Request, res: Response) {
     leaderboard
   });
 }
+
+// ----------------------------------------------------
+// DISPLAY BOARD MESSAGE CONTROLLER
+// ----------------------------------------------------
+let memoryDisplayMessages: Array<{ id: number; message: string; created_at: string }> = [];
+
+export async function getDisplayMessages(req: Request, res: Response) {
+  try {
+    const { data, error } = await supabase
+      .from('display_messages')
+      .select('*')
+      .order('created_at', { ascending: false });
+
+    if (error || !data) {
+      return res.json(memoryDisplayMessages);
+    }
+    memoryDisplayMessages = data;
+    return res.json(data);
+  } catch (err) {
+    return res.json(memoryDisplayMessages);
+  }
+}
+
+export async function postDisplayMessage(req: Request, res: Response) {
+  const { message } = req.body;
+  if (!message || !message.trim()) {
+    return res.status(400).json({ error: 'Message content cannot be empty.' });
+  }
+
+  const trimmed = message.trim();
+  const newMsgObj = {
+    id: Date.now(),
+    message: trimmed,
+    created_at: new Date().toISOString()
+  };
+
+  try {
+    const { data, error } = await supabase
+      .from('display_messages')
+      .insert({ message: trimmed })
+      .select()
+      .single();
+
+    if (!error && data) {
+      newMsgObj.id = (data as any).id;
+      newMsgObj.created_at = (data as any).created_at;
+    }
+  } catch (err) {
+    console.warn('[Display Message] Supabase fallback to memory:', err);
+  }
+
+  // Prepend to memory cache
+  memoryDisplayMessages = [newMsgObj, ...memoryDisplayMessages.filter(m => m.id !== newMsgObj.id)];
+
+  broadcastEvent('DISPLAY_MESSAGE_UPDATED', {
+    message: newMsgObj,
+    messages: memoryDisplayMessages
+  });
+
+  return res.json({
+    message: 'Message posted to display board successfully.',
+    data: newMsgObj
+  });
+}
+
+export async function deleteAllDisplayMessages(req: Request, res: Response) {
+  try {
+    await supabase.from('display_messages').delete().neq('id', 0);
+  } catch (err) {
+    console.warn('[Display Message] Clear error:', err);
+  }
+
+  memoryDisplayMessages = [];
+
+  broadcastEvent('DISPLAY_MESSAGE_CLEARED', {});
+  broadcastEvent('DISPLAY_MESSAGE_UPDATED', { messages: [] });
+
+  return res.json({ message: 'All display messages removed successfully.' });
+}
+
+export async function deleteDisplayMessage(req: Request, res: Response) {
+  const { id } = req.params;
+  const msgId = Number(id);
+
+  try {
+    await supabase.from('display_messages').delete().eq('id', msgId);
+  } catch (err) {
+    console.warn('[Display Message] Delete error:', err);
+  }
+
+  memoryDisplayMessages = memoryDisplayMessages.filter(m => m.id !== msgId);
+
+  broadcastEvent('DISPLAY_MESSAGE_UPDATED', { messages: memoryDisplayMessages });
+
+  return res.json({ message: 'Message removed successfully.' });
+}
+

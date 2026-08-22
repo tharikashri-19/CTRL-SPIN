@@ -30,9 +30,15 @@ import {
   Rocket,
   Check,
   Download,
-  FileText
+  FileText,
+  Megaphone,
+  Send,
+  Trash2,
+  Clock,
+  Radio
 } from 'lucide-react';
 import { downloadLeaderboardTxt } from '../../utils/exportTxt';
+import { DisplayMessage } from '../../types';
 
 const ROUND_CONTROL_PIN = 'nammathan';
 
@@ -50,21 +56,37 @@ export const AdminRoundPage: React.FC = () => {
   });
   const [totalRoundsInput, setTotalRoundsInput] = useState<number>(3);
 
+  // Display Board Announcement Messages State
+  const [displayMessages, setDisplayMessages] = useState<DisplayMessage[]>([]);
+  const [messageInput, setMessageInput] = useState('');
+  const [isSendingMessage, setIsSendingMessage] = useState(false);
+
   const [loading, setLoading] = useState(true);
   const [showNewRoundModal, setShowNewRoundModal] = useState(false);
   const [showEndEventModal, setShowEndEventModal] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
+  const fetchMessages = async () => {
+    try {
+      const msgs = await api.getDisplayMessages();
+      setDisplayMessages(msgs || []);
+    } catch (e) {
+      console.warn('Failed to load display messages:', e);
+    }
+  };
+
   const fetchRoundData = async () => {
     try {
       setLoading(true);
-      const [roundRes, eventRes] = await Promise.all([
+      const [roundRes, eventRes, msgsRes] = await Promise.all([
         api.getCurrentRound(),
-        api.getEventStatus()
+        api.getEventStatus(),
+        api.getDisplayMessages().catch(() => [])
       ]);
       setCurrentRoundData(roundRes);
       setEventData(eventRes.event);
+      setDisplayMessages(msgsRes || []);
 
       const serverRounds = eventRes.event?.total_rounds || (localStorage.getItem('ctrl_spin_total_rounds') ? parseInt(localStorage.getItem('ctrl_spin_total_rounds')!, 10) : 3);
       setTotalRounds(serverRounds);
@@ -89,11 +111,25 @@ export const AdminRoundPage: React.FC = () => {
       fetchRoundData();
     };
 
+    const handleMessagesUpdate = (payload: any) => {
+      if (payload?.messages) {
+        setDisplayMessages(payload.messages);
+      } else {
+        fetchMessages();
+      }
+    };
+
+    const handleMessagesCleared = () => {
+      setDisplayMessages([]);
+    };
+
     socket.on('EVENT_UPDATED', handleUpdate);
     socket.on('ROUND_STARTED', fetchRoundData);
     socket.on('ROUND_STOPPED', fetchRoundData);
     socket.on('ROUND_SUBMITTED', fetchRoundData);
     socket.on('EVENT_ENDED', fetchRoundData);
+    socket.on('DISPLAY_MESSAGE_UPDATED', handleMessagesUpdate);
+    socket.on('DISPLAY_MESSAGE_CLEARED', handleMessagesCleared);
 
     return () => {
       socket.off('EVENT_UPDATED', handleUpdate);
@@ -101,8 +137,56 @@ export const AdminRoundPage: React.FC = () => {
       socket.off('ROUND_STOPPED', fetchRoundData);
       socket.off('ROUND_SUBMITTED', fetchRoundData);
       socket.off('EVENT_ENDED', fetchRoundData);
+      socket.off('DISPLAY_MESSAGE_UPDATED', handleMessagesUpdate);
+      socket.off('DISPLAY_MESSAGE_CLEARED', handleMessagesCleared);
     };
   }, []);
+
+  const handleSendMessage = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!messageInput.trim()) return;
+
+    try {
+      setIsSendingMessage(true);
+      setErrorMsg(null);
+      await api.postDisplayMessage(messageInput.trim());
+      setMessageInput('');
+      setSuccessMsg('Announcement successfully broadcast to Display Board!');
+      setTimeout(() => setSuccessMsg(null), 4000);
+      fetchMessages();
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Failed to broadcast message to Display Board.');
+    } finally {
+      setIsSendingMessage(false);
+    }
+  };
+
+  const handleDeleteAllMessages = async () => {
+    if (!window.confirm('Are you sure you want to remove ALL announcements from the Display Board?')) {
+      return;
+    }
+    try {
+      setErrorMsg(null);
+      await api.deleteAllDisplayMessages();
+      setDisplayMessages([]);
+      setSuccessMsg('All announcements removed from Display Board.');
+      setTimeout(() => setSuccessMsg(null), 4000);
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Failed to remove messages.');
+    }
+  };
+
+  const handleDeleteMessage = async (id: number) => {
+    try {
+      setErrorMsg(null);
+      await api.deleteDisplayMessage(id);
+      setDisplayMessages(prev => prev.filter(m => m.id !== id));
+      setSuccessMsg('Announcement removed.');
+      setTimeout(() => setSuccessMsg(null), 3000);
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Failed to delete message.');
+    }
+  };
 
   const handleVerifyPin = (e: React.FormEvent) => {
     e.preventDefault();
@@ -614,6 +698,121 @@ export const AdminRoundPage: React.FC = () => {
               </Link>
             </div>
           )}
+
+          {/* DISPLAY BOARD LIVE ANNOUNCEMENT & MESSAGE CONTROL */}
+          <div className="p-5 sm:p-6 rounded-3xl bg-white border-2 border-slate-200 shadow-sm space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-100 pb-3 gap-2">
+              <div className="flex items-center gap-2.5">
+                <div className="w-10 h-10 rounded-2xl bg-[#EA4335]/10 text-[#EA4335] flex items-center justify-center flex-shrink-0">
+                  <Megaphone className="w-5 h-5 text-[#EA4335]" />
+                </div>
+                <div>
+                  <h3 className="text-base sm:text-lg font-black text-slate-900 tracking-tight flex items-center gap-2">
+                    DISPLAY BOARD BROADCAST & ANNOUNCEMENTS
+                    <span className="w-2 h-2 rounded-full bg-[#EA4335] animate-ping" />
+                  </h3>
+                  <p className="text-xs text-slate-500 font-sans">
+                    Type and submit custom messages or alerts to display live on the Display Board screen for all participants.
+                  </p>
+                </div>
+              </div>
+
+              {displayMessages.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleDeleteAllMessages}
+                  className="px-3.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-mono font-bold flex items-center gap-1.5 transition-all self-start sm:self-auto shadow-sm"
+                >
+                  <Trash2 className="w-3.5 h-3.5 text-rose-600" />
+                  REMOVE ALL MESSAGES ({displayMessages.length})
+                </button>
+              )}
+            </div>
+
+            {/* Message Input Form */}
+            <form onSubmit={handleSendMessage} className="space-y-3">
+              <div className="flex flex-col sm:flex-row gap-2.5">
+                <div className="relative flex-1">
+                  <input
+                    type="text"
+                    value={messageInput}
+                    onChange={(e) => setMessageInput(e.target.value)}
+                    placeholder="Type message to display on the User Display Board (e.g. 'Round 2 starting in 2 minutes!')..."
+                    className="w-full py-3 px-4 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 font-medium text-sm focus:outline-none focus:ring-2 focus:ring-[#4285F4] focus:bg-white transition-all shadow-inner"
+                    disabled={isSendingMessage}
+                  />
+                  {messageInput && (
+                    <button
+                      type="button"
+                      onClick={() => setMessageInput('')}
+                      className="absolute right-3 top-3 text-slate-400 hover:text-slate-600 text-xs font-mono font-bold"
+                    >
+                      CLEAR
+                    </button>
+                  )}
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={!messageInput.trim() || isSendingMessage}
+                  className={`px-5 py-3 rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-sm whitespace-nowrap ${
+                    messageInput.trim() && !isSendingMessage
+                      ? 'btn-gdg-blue hover:scale-105 active:scale-95'
+                      : 'bg-slate-200 text-slate-400 cursor-not-allowed border border-slate-300'
+                  }`}
+                >
+                  <Send className="w-4 h-4" />
+                  {isSendingMessage ? 'BROADCASTING...' : 'SUBMIT MESSAGE'}
+                </button>
+              </div>
+            </form>
+
+            {/* Active Messages Feed on Display Board */}
+            <div className="space-y-2 pt-1">
+              <span className="block text-[11px] font-mono uppercase font-bold text-slate-400">
+                ACTIVE DISPLAY BOARD MESSAGES:
+              </span>
+
+              {displayMessages.length === 0 ? (
+                <div className="p-4 rounded-2xl bg-slate-50 border border-dashed border-slate-200 text-center text-slate-400 text-xs font-mono">
+                  No active messages. Type a message above and press Submit to broadcast it live.
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {displayMessages.map((msg) => (
+                    <div
+                      key={msg.id}
+                      className="p-3.5 rounded-2xl bg-gradient-to-r from-blue-50/70 via-white to-slate-50 border border-blue-200 shadow-sm flex items-center justify-between gap-3"
+                    >
+                      <div className="space-y-1 flex-1">
+                        <div className="flex items-center gap-2 text-[10px] font-mono text-slate-400">
+                          <span className="px-2 py-0.5 rounded-md bg-[#4285F4]/10 text-[#4285F4] font-bold uppercase tracking-wider flex items-center gap-1">
+                            <Radio className="w-3 h-3 text-[#4285F4]" /> LIVE ON DISPLAY BOARD
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <Clock className="w-3 h-3 text-slate-400" />
+                            {new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                          </span>
+                        </div>
+                        <p className="text-slate-900 font-bold text-sm sm:text-base tracking-tight">
+                          {msg.message}
+                        </p>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteMessage(msg.id)}
+                        className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+                        title="Remove this message"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
 
           {/* All Rounds Completed Celebration Notice */}
           {activeRound && allTeamsScored && activeRound.round_number >= totalRounds && (

@@ -130,4 +130,14 @@ export const api = {
 
   // Leaderboard
   getLeaderboard: () => request<{ event: any; leaderboard: any[] }>('/leaderboard'),
+
+  // Display Board Announcements
+  getDisplayMessages: () => request<Array<{ id: number; message: string; created_at: string }>>('/messages'),
+  postDisplayMessage: (message: string) => request<{ message: string; data: any }>('/messages', {
+    method: 'POST',
+    body: JSON.stringify({ message }),
+  }),
+  deleteAllDisplayMessages: () => request<{ message: string }>('/messages', { method: 'DELETE' }),
+  deleteDisplayMessage: (id: number) => request<{ message: string }>(`/messages/${id}`, { method: 'DELETE' }),
 };
+

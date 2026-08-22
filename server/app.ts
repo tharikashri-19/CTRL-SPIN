@@ -33,7 +33,11 @@ import {
   saveScore,
   submitRoundScores,
   getLeaderboard,
-  getLeaderboardPreview
+  getLeaderboardPreview,
+  getDisplayMessages,
+  postDisplayMessage,
+  deleteAllDisplayMessages,
+  deleteDisplayMessage
 } from './controllers/apiControllers.js';
 
 dotenv.config();
@@ -64,6 +68,12 @@ app.get('/api/games', getGames);
 app.get('/api/games/:id/teams', getGameAssignments);
 app.get('/api/rounds', getRounds);
 app.get('/api/rounds/current', getCurrentRound);
+
+// Public Display Board Messages
+app.get('/api/messages', getDisplayMessages);
+app.post('/api/messages', requireAdmin, postDisplayMessage);
+app.delete('/api/messages', requireAdmin, deleteAllDisplayMessages);
+app.delete('/api/messages/:id', requireAdmin, deleteDisplayMessage);
 
 // Public Wheel Spin (Backend validation & assignment)
 app.post('/api/spin', spinWheel);

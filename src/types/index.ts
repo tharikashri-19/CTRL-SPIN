@@ -111,3 +111,10 @@ export interface SpinResultData {
   sliceIndex: number;
   totalGames: number;
 }
+
+export interface DisplayMessage {
+  id: number;
+  message: string;
+  created_at: string;
+}
+

@@ -88,6 +88,13 @@ CREATE TABLE IF NOT EXISTS activity_logs (
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
+-- 9. DISPLAY BOARD MESSAGES TABLE
+CREATE TABLE IF NOT EXISTS display_messages (
+    id SERIAL PRIMARY KEY,
+    message TEXT NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
 -- =========================================================
 -- PERFORMANCE INDEXES (Ultra-Fast DB Queries & Indexing)
 -- =========================================================
@@ -102,6 +109,7 @@ CREATE INDEX IF NOT EXISTS idx_rounds_event_status ON rounds(event_id, status);
 CREATE INDEX IF NOT EXISTS idx_rounds_round_num ON rounds(event_id, round_number);
 CREATE INDEX IF NOT EXISTS idx_games_active ON games(is_active);
 CREATE INDEX IF NOT EXISTS idx_teams_name ON teams(team_name);
+CREATE INDEX IF NOT EXISTS idx_display_messages_created ON display_messages(created_at DESC);
 
 -- =========================================================
 -- ROW LEVEL SECURITY (RLS) CONFIGURATION
@@ -117,6 +125,7 @@ ALTER TABLE assignments DISABLE ROW LEVEL SECURITY;
 ALTER TABLE scores DISABLE ROW LEVEL SECURITY;
 ALTER TABLE admins DISABLE ROW LEVEL SECURITY;
 ALTER TABLE activity_logs DISABLE ROW LEVEL SECURITY;
+ALTER TABLE display_messages DISABLE ROW LEVEL SECURITY;
 
 -- =========================================================
 -- GDG SEED DATA INSERTION
