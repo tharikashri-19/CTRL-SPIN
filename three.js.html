@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1.0" name="viewport"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #000;
+    }
+  </style>
+</head>
+<body>
+<!-- STITCH_THREEJS_START:ANIMATION_1 class="fixed inset-0 w-full h-full bg-transparent" -->
+<div class="fixed inset-0 w-full h-full bg-transparent" style="display:block;">
+<script src="https://ajax.googleapis.com/ajax/libs/threejs/r125/three.min.js"></script>
+<div id="threejs-container-ANIMATION_1" style="width:100%;height:100%"></div>
+<script>
+(function() {
+  const container = document.getElementById('threejs-container-ANIMATION_1');
+  const devicePixelRatio = window.devicePixelRatio || 1;
+  const width = container.clientWidth || window.innerWidth;
+const height = container.clientHeight || window.innerHeight;
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(75, width / height, 0.1, 1000);
+const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+renderer.setSize(width, height);
+renderer.setPixelRatio(window.devicePixelRatio);
+container.appendChild(renderer.domElement);
+
+// Wheel Group
+const wheelGroup = new THREE.Group();
+scene.add(wheelGroup);
+
+const colors = [0x4285F4, 0xEA4335, 0xFBBC04, 0x34A853]; // Google Blue, Red, Yellow, Green
+const segments = 4;
+const radius = 3;
+
+for (let i = 0; i < segments; i++) {
+    const geometry = new THREE.CylinderGeometry(radius, radius, 0.5, 32, 1, false, (i * Math.PI * 2) / segments, (Math.PI * 2) / segments);
+    const material = new THREE.MeshPhongMaterial({ color: colors[i], side: THREE.DoubleSide });
+    const segment = new THREE.Mesh(geometry, material);
+    segment.rotation.x = Math.PI / 2;
+    wheelGroup.add(segment);
+}
+
+// Center Pin
+const pinGeo = new THREE.CylinderGeometry(0.3, 0.3, 0.8, 32);
+const pinMat = new THREE.MeshPhongMaterial({ color: 0x202124 });
+const pin = new THREE.Mesh(pinGeo, pinMat);
+pin.rotation.x = Math.PI / 2;
+wheelGroup.add(pin);
+
+// Lights
+const ambientLight = new THREE.AmbientLight(0xffffff, 0.7);
+scene.add(ambientLight);
+const pointLight = new THREE.PointLight(0xffffff, 1);
+pointLight.position.set(5, 5, 5);
+scene.add(pointLight);
+
+camera.position.z = 7;
+
+let targetRotation = 0;
+let currentRotation = 0;
+let isSpinning = false;
+
+function animate() {
+    requestAnimationFrame(animate);
+    
+    if (isSpinning) {
+        currentRotation += (targetRotation - currentRotation) * 0.05;
+        wheelGroup.rotation.z = currentRotation;
+        if (Math.abs(targetRotation - currentRotation) < 0.001) isSpinning = false;
+    } else {
+        wheelGroup.rotation.z += 0.005; // Idle rotation
+    }
+    
+    renderer.render(scene, camera);
+}
+
+animate();
+
+window.addEventListener('resize', () => {
+    const w = container.clientWidth || window.innerWidth;
+    const h = container.clientHeight || window.innerHeight;
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    renderer.setSize(w, h);
+});
+
+// Trigger for spin
+window.addEventListener('click', () => {
+    if (!isSpinning) {
+        targetRotation += Math.PI * 4 + Math.random() * Math.PI * 2;
+        isSpinning = true;
+    }
+});
+})();
+</script>
+</div>
+<!-- STITCH_THREEJS_END:ANIMATION_1 -->
+</body>
+</html>
