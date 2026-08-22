@@ -89,6 +89,21 @@ CREATE TABLE IF NOT EXISTS activity_logs (
 );
 
 -- =========================================================
+-- PERFORMANCE INDEXES (Ultra-Fast DB Queries & Indexing)
+-- =========================================================
+CREATE INDEX IF NOT EXISTS idx_assignments_round_team ON assignments(round_id, team_id);
+CREATE INDEX IF NOT EXISTS idx_assignments_event ON assignments(event_id);
+CREATE INDEX IF NOT EXISTS idx_assignments_game ON assignments(game_id);
+CREATE INDEX IF NOT EXISTS idx_assignments_team ON assignments(team_id);
+CREATE INDEX IF NOT EXISTS idx_scores_round_team ON scores(round_id, team_id);
+CREATE INDEX IF NOT EXISTS idx_scores_event ON scores(event_id);
+CREATE INDEX IF NOT EXISTS idx_scores_team ON scores(team_id);
+CREATE INDEX IF NOT EXISTS idx_rounds_event_status ON rounds(event_id, status);
+CREATE INDEX IF NOT EXISTS idx_rounds_round_num ON rounds(event_id, round_number);
+CREATE INDEX IF NOT EXISTS idx_games_active ON games(is_active);
+CREATE INDEX IF NOT EXISTS idx_teams_name ON teams(team_name);
+
+-- =========================================================
 -- ROW LEVEL SECURITY (RLS) CONFIGURATION
 -- Grant full read/write access for application operations
 -- =========================================================

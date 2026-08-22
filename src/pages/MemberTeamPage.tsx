@@ -36,11 +36,47 @@ export const MemberTeamPage: React.FC = () => {
   const [currentRoundNumber, setCurrentRoundNumber] = useState<number>(1);
   const [activeRoundData, setActiveRoundData] = useState<any | null>(null);
   const [eventStatus, setEventStatus] = useState<string>('READY');
-  const [activeAssignment, setActiveAssignment] = useState<any | null>(null);
-  const [currentRoundScore, setCurrentRoundScore] = useState<any | null>(null);
   const [teamHistory, setTeamHistory] = useState<any | null>(null);
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
   const [loading, setLoading] = useState(true);
+
+  // In-memory team history cache for zero-latency switching between team options
+  const historyCacheRef = React.useRef<Map<number, any>>(new Map());
+
+  // 1. Instant O(1) Team Map Indexing
+  const teamsById = useMemo(() => {
+    const map = new Map<number, Team>();
+    for (const t of teams) {
+      map.set(t.id, t);
+    }
+    return map;
+  }, [teams]);
+
+  // 2. Instant O(1) Active Round Assignments Map Indexing (Game Identification)
+  const assignmentsByTeamId = useMemo(() => {
+    const map = new Map<number, any>();
+    if (activeRoundData?.assignments) {
+      for (const a of activeRoundData.assignments) {
+        map.set(a.team_id, a);
+      }
+    }
+    return map;
+  }, [activeRoundData]);
+
+  // 3. Instant O(1) Active Round Scores Map Indexing
+  const scoresByTeamId = useMemo(() => {
+    const map = new Map<number, any>();
+    if (activeRoundData?.scores) {
+      for (const s of activeRoundData.scores) {
+        map.set(s.team_id, s);
+      }
+    }
+    return map;
+  }, [activeRoundData]);
+
+  // Instantly identify assigned game and score on screen for selected team (0ms)
+  const activeAssignment = selectedTeamId ? assignmentsByTeamId.get(selectedTeamId) || null : null;
+  const currentRoundScore = selectedTeamId ? scoresByTeamId.get(selectedTeamId) || null : null;
 
   const fetchMemberData = async (initial = false) => {
     try {
@@ -75,51 +111,28 @@ export const MemberTeamPage: React.FC = () => {
         setSelectedTeamId(teamToSelect);
         selectedTeamRef.current = teamToSelect;
         localStorage.setItem('ctrl_spin_member_team_id', String(teamToSelect));
-        await loadTeamAssignmentAndHistory(teamToSelect, roundData);
+        loadTeamHistory(teamToSelect);
       }
     } catch (e) {
       console.error('Failed to load member data:', e);
     } finally {
-      setLoading(false);
+      if (initial) setLoading(false);
     }
   };
 
-  const loadTeamAssignmentAndHistory = async (teamId: number, roundDataObj?: any) => {
+  const loadTeamHistory = async (teamId: number) => {
+    // Instant cache-first lookup
+    if (historyCacheRef.current.has(teamId)) {
+      setTeamHistory(historyCacheRef.current.get(teamId));
+    }
     try {
-      const [rd, lbData, historyData] = await Promise.all([
-        roundDataObj || api.getCurrentRound(),
-        api.getLeaderboard(),
-        api.getTeamHistory(teamId)
-      ]);
-
-      setActiveRoundData(rd.activeRound || null);
-      setEventStatus(rd.eventStatus || 'READY');
-      setLeaderboard(lbData.leaderboard || []);
-
-      if (rd.activeRound) {
-        setCurrentRoundNumber(rd.activeRound.round_number);
+      const historyData = await api.getTeamHistory(teamId);
+      historyCacheRef.current.set(teamId, historyData);
+      if (selectedTeamRef.current === teamId) {
+        setTeamHistory(historyData);
       }
-
-      // Check assignment for active round
-      if (rd.assignments && rd.assignments.length > 0) {
-        const foundAssign = rd.assignments.find((a: any) => a.team_id === teamId);
-        setActiveAssignment(foundAssign || null);
-      } else {
-        setActiveAssignment(null);
-      }
-
-      // Check score for active round
-      if (rd.scores && rd.scores.length > 0) {
-        const foundScore = rd.scores.find((s: any) => s.team_id === teamId);
-        setCurrentRoundScore(foundScore || null);
-      } else {
-        setCurrentRoundScore(null);
-      }
-
-      // Load full team history across all rounds
-      setTeamHistory(historyData);
     } catch (e) {
-      console.error(e);
+      console.error('Failed to fetch team history:', e);
     }
   };
 
@@ -130,7 +143,18 @@ export const MemberTeamPage: React.FC = () => {
     const refresh = () => {
       const curTeam = selectedTeamRef.current;
       if (curTeam) {
-        loadTeamAssignmentAndHistory(curTeam);
+        // Quick background sync of round and history
+        api.getCurrentRound().then((rd) => {
+          setActiveRoundData(rd.activeRound || null);
+          setEventStatus(rd.eventStatus || 'READY');
+          if (rd.activeRound) setCurrentRoundNumber(rd.activeRound.round_number);
+        }).catch(() => {});
+
+        api.getLeaderboard().then((lb) => {
+          setLeaderboard(lb.leaderboard || []);
+        }).catch(() => {});
+
+        loadTeamHistory(curTeam);
       } else {
         fetchMemberData(false);
       }
@@ -190,13 +214,14 @@ export const MemberTeamPage: React.FC = () => {
     setSelectedTeamId(teamId);
     selectedTeamRef.current = teamId;
     localStorage.setItem('ctrl_spin_member_team_id', String(teamId));
-    loadTeamAssignmentAndHistory(teamId);
+    // Immediately identify game & score on screen, then load history
+    loadTeamHistory(teamId);
   };
 
-  const selectedTeam = teams.find(t => t.id === selectedTeamId);
+  const selectedTeam = selectedTeamId ? teamsById.get(selectedTeamId) : teams[0];
   const selectedTeamName = selectedTeam?.team_name || 'Select Team';
 
-  // Compute live standing position
+  // Compute live standing position with fast index
   const rankStats = useMemo(() => {
     if (!selectedTeamId || leaderboard.length === 0) return null;
     const idx = leaderboard.findIndex(e => e.teamId === selectedTeamId);

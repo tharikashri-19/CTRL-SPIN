@@ -3,7 +3,7 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { supabase } from '../supabaseClient.js';
 import { JWT_SECRET } from '../middleware/auth.js';
-import { calculateFairSpin, commitGameAssignment } from '../services/spinAlgorithm.js';
+import { calculateFairSpin, commitGameAssignment, invalidateGameCache } from '../services/spinAlgorithm.js';
 import { broadcastEvent } from '../socket/socketHandler.js';
 
 // Helper to get active event from Supabase
@@ -369,14 +369,24 @@ export async function getTeamHistory(req: Request, res: Response) {
 // ----------------------------------------------------
 // GAME CONTROLLER (Supabase Games Table - Max 4 Games)
 // ----------------------------------------------------
+let cachedAllGames: { data: any[]; timestamp: number } | null = null;
+const GAMES_CACHE_TTL_MS = 15000;
+
 export async function getGames(req: Request, res: Response) {
+  if (cachedAllGames && (Date.now() - cachedAllGames.timestamp < GAMES_CACHE_TTL_MS)) {
+    return res.json(cachedAllGames.data);
+  }
+
   const { data: games, error } = await supabase
     .from('games')
     .select('*')
     .order('id', { ascending: true });
 
   if (error) return res.status(500).json({ error: error.message });
-  return res.json(games || []);
+
+  const result = games || [];
+  cachedAllGames = { data: result, timestamp: Date.now() };
+  return res.json(result);
 }
 
 export async function createGame(req: Request, res: Response) {
@@ -414,6 +424,8 @@ export async function createGame(req: Request, res: Response) {
 
   if (error) return res.status(400).json({ error: error.message });
 
+  cachedAllGames = null;
+  invalidateGameCache();
   broadcastEvent('GAMES_UPDATED', {});
   return res.json({ message: 'Game added successfully.', game: newGame });
 }
@@ -452,6 +464,8 @@ export async function updateGame(req: Request, res: Response) {
   const { error } = await supabase.from('games').update(updateData).eq('id', id);
   if (error) return res.status(400).json({ error: error.message });
 
+  cachedAllGames = null;
+  invalidateGameCache();
   broadcastEvent('GAMES_UPDATED', {});
   return res.json({ message: 'Game updated successfully in Supabase.' });
 }
@@ -477,6 +491,8 @@ export async function deleteGame(req: Request, res: Response) {
     await supabase.from('games').update({ is_active: 0 }).eq('id', id);
   }
 
+  cachedAllGames = null;
+  invalidateGameCache();
   broadcastEvent('GAMES_UPDATED', {});
   return res.json({ message: 'Game deleted/deactivated successfully.' });
 }

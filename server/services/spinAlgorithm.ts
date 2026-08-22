@@ -11,11 +11,19 @@ export interface SpinResult {
   totalGames: number;
 }
 
+// In-memory cache for fast active game lookup
+let cachedActiveGames: { data: any[]; timestamp: number } | null = null;
+const CACHE_TTL_MS = 15000; // 15 seconds cache
+
+export function invalidateGameCache() {
+  cachedActiveGames = null;
+}
+
 /**
- * Calculates fair game assignment using Supabase PostgreSQL:
+ * Calculates fair game assignment using Supabase PostgreSQL with parallelized indexing:
  * 1. Previous Game Restriction (never repeat game played in immediately previous round)
  * 2. Fair distribution (favors games with lowest assignment count in current event)
- * 3. Only chooses among active games
+ * 3. Fast O(1) Map indexing over all assignments
  */
 export async function calculateFairSpin(
   eventId: number,
@@ -23,56 +31,69 @@ export async function calculateFairSpin(
   roundNumber: number,
   teamId: number
 ): Promise<SpinResult> {
-  // 1. Fetch active games from Supabase
-  const { data: allGames, error: gamesErr } = await supabase
-    .from('games')
-    .select('id, game_name, icon, color')
-    .eq('is_active', 1)
-    .order('id', { ascending: true });
+  // 1. Parallel fetch: active games, event assignments, and previous round (if roundNumber > 1)
+  const isCacheValid = cachedActiveGames && (Date.now() - cachedActiveGames.timestamp < CACHE_TTL_MS);
 
-  if (gamesErr || !allGames || allGames.length === 0) {
+  const gamesPromise = isCacheValid
+    ? Promise.resolve({ data: cachedActiveGames!.data, error: null })
+    : supabase
+        .from('games')
+        .select('id, game_name, icon, color')
+        .eq('is_active', 1)
+        .order('id', { ascending: true });
+
+  const assignmentsPromise = supabase
+    .from('assignments')
+    .select('game_id, round_id, team_id')
+    .eq('event_id', eventId);
+
+  const prevRoundPromise = roundNumber > 1
+    ? supabase
+        .from('rounds')
+        .select('id')
+        .eq('event_id', eventId)
+        .eq('round_number', roundNumber - 1)
+        .maybeSingle()
+    : Promise.resolve({ data: null, error: null });
+
+  const [gamesRes, assignmentsRes, prevRoundRes] = await Promise.all([
+    gamesPromise,
+    assignmentsPromise,
+    prevRoundPromise
+  ]);
+
+  const allGames = gamesRes.data;
+  if (!allGames || allGames.length === 0) {
     throw new Error('No active games found in Supabase.');
   }
 
-  // 2. Find immediately previous game played by this team in round_number - 1
+  // Update in-memory games cache
+  if (!isCacheValid && allGames) {
+    cachedActiveGames = { data: allGames, timestamp: Date.now() };
+  }
+
+  const allAssignments = assignmentsRes.data || [];
+  const prevRound = prevRoundRes.data as any;
+
+  // 2. Identify previous game played by this team in O(1) from assignments list
   let previousGameId: number | null = null;
-  if (roundNumber > 1) {
-    const { data: prevRound } = await supabase
-      .from('rounds')
-      .select('id')
-      .eq('event_id', eventId)
-      .eq('round_number', roundNumber - 1)
-      .maybeSingle();
-
-    if (prevRound) {
-      const { data: prevAssign } = await supabase
-        .from('assignments')
-        .select('game_id')
-        .eq('round_id', (prevRound as any).id)
-        .eq('team_id', teamId)
-        .maybeSingle();
-
-      if (prevAssign) {
-        previousGameId = (prevAssign as any).game_id;
-      }
+  if (prevRound && prevRound.id) {
+    const prevAssign = allAssignments.find(
+      (a: any) => a.round_id === prevRound.id && a.team_id === teamId
+    );
+    if (prevAssign && prevAssign.game_id) {
+      previousGameId = prevAssign.game_id;
     }
   }
 
-  // 3. Calculate total distribution counts per game in current event from Supabase
-  const { data: assignments } = await supabase
-    .from('assignments')
-    .select('game_id')
-    .eq('event_id', eventId);
-
+  // 3. Fast O(1) Map-indexed distribution count per game in current event
   const countMap = new Map<number, number>();
   for (const g of (allGames as any[])) {
     countMap.set(g.id, 0);
   }
-  if (assignments) {
-    for (const a of (assignments as any[])) {
-      if (a.game_id && countMap.has(a.game_id)) {
-        countMap.set(a.game_id, (countMap.get(a.game_id) || 0) + 1);
-      }
+  for (const a of allAssignments) {
+    if (a.game_id && countMap.has(a.game_id)) {
+      countMap.set(a.game_id, (countMap.get(a.game_id) || 0) + 1);
     }
   }
 
@@ -120,13 +141,17 @@ export async function commitGameAssignment(
   teamId: number,
   gameId: number
 ) {
-  // Check if assignment already exists
-  const { data: existing } = await supabase
-    .from('assignments')
-    .select('id')
-    .eq('round_id', roundId)
-    .eq('team_id', teamId)
-    .maybeSingle();
+  // Parallel fetch: check existing assignment, and fetch team & game metadata
+  const [{ data: existing }, { data: team }, { data: game }] = await Promise.all([
+    supabase
+      .from('assignments')
+      .select('id')
+      .eq('round_id', roundId)
+      .eq('team_id', teamId)
+      .maybeSingle(),
+    supabase.from('teams').select('team_name').eq('id', teamId).single(),
+    supabase.from('games').select('game_name, icon, color').eq('id', gameId).single()
+  ]);
 
   let assignmentId: number;
 
@@ -156,12 +181,6 @@ export async function commitGameAssignment(
     }
     assignmentId = (inserted as any).id;
   }
-
-  // Fetch team & game details from Supabase
-  const [{ data: team }, { data: game }] = await Promise.all([
-    supabase.from('teams').select('team_name').eq('id', teamId).single(),
-    supabase.from('games').select('game_name, icon, color').eq('id', gameId).single()
-  ]);
 
   return {
     id: assignmentId,
