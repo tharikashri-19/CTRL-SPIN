@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { Navbar } from '../components/common/Navbar';
-import { ThreeLoadingWheel } from '../components/common/ThreeLoadingWheel';
+import { AnimatedSvgLoader } from '../components/common/AnimatedSvgLoader';
 import { api } from '../services/api';
 import { getSocket } from '../services/socket';
 import { supabase } from '../services/supabase';
@@ -388,7 +388,7 @@ export const MemberTeamPage: React.FC = () => {
       <div className="min-h-screen flex flex-col bg-transparent text-slate-900">
         <Navbar currentRoundNumber={currentRoundNumber} />
         <main className="flex-1 flex items-center justify-center p-4">
-          <ThreeLoadingWheel
+          <AnimatedSvgLoader
             message="INITIALIZING MY TEAM DASHBOARD..."
             subMessage="Synchronizing your team challenge status, wheel allocation & live scores..."
             fullScreen={true}

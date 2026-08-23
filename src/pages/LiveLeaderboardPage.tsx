@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Navbar } from '../components/common/Navbar';
+import { AnimatedSvgLoader } from '../components/common/AnimatedSvgLoader';
 import { LeaderboardTable } from '../components/leaderboard/LeaderboardTable';
 import { WinnerCeremony } from '../components/leaderboard/WinnerCeremony';
 import { api } from '../services/api';
@@ -128,6 +129,21 @@ export const LiveLeaderboardPage: React.FC = () => {
       clearInterval(intervalId);
     };
   }, []);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex flex-col bg-transparent text-slate-900">
+        <Navbar eventStatus={eventData?.status} />
+        <main className="flex-1 flex items-center justify-center p-4">
+          <AnimatedSvgLoader
+            message="FETCHING LIVE LEADERBOARD..."
+            subMessage="Synchronizing real-time team points, rankings and live bar race standings..."
+            fullScreen={true}
+          />
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-transparent text-slate-900">
