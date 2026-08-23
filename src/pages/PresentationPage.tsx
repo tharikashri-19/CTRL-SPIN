@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Navbar } from '../components/common/Navbar';
+import { GDGLoadingAnimation } from '../components/common/GDGLoadingAnimation';
 import { api } from '../services/api';
 import { getSocket } from '../services/socket';
 import { supabase } from '../services/supabase';
@@ -135,12 +136,12 @@ export const PresentationPage: React.FC = () => {
         {/* Main Display Board Content Area */}
         <main className="flex-1 my-8 flex flex-col items-center justify-center max-w-4xl w-full mx-auto">
           {loading ? (
-            <div className="text-center space-y-3 py-12">
-              <div className="w-12 h-12 border-4 border-[#4285F4]/30 border-t-[#4285F4] rounded-full animate-spin mx-auto" />
-              <p className="text-sm font-mono text-slate-400 uppercase tracking-widest font-bold">
-                Connecting to Display Board...
-              </p>
-            </div>
+            <GDGLoadingAnimation
+              message="CONNECTING TO DISPLAY BOARD..."
+              subMessage="Fetching latest announcements, speaker notes & live screen broadcast..."
+              fullScreen={false}
+              size={130}
+            />
           ) : messages.length === 0 ? (
             /* NO MESSAGES STATE */
             <motion.div
