@@ -26,11 +26,6 @@ export const AdminDashboardPage: React.FC = () => {
 
   useEffect(() => { fetchStatus(); }, []);
 
-  const handleStartEvent = async () => {
-    try { await api.startEvent(); fetchStatus(); }
-    catch (err: any) { alert(err.message || 'Failed to start event.'); }
-  };
-
   const statusColor = (s: string) => {
     if (s === 'LIVE' || s === 'ROUND_ACTIVE') return { bg: '#e6f4ea', text: '#34A853', dot: '#34A853' };
     if (s === 'SCORING') return { bg: '#e8f0fe', text: '#4285F4', dot: '#4285F4' };
@@ -65,21 +60,12 @@ export const AdminDashboardPage: React.FC = () => {
               <h1 className="text-2xl font-black text-slate-900 mt-0.5">Admin Dashboard</h1>
             </div>
             <div>
-              {eventData?.status === 'READY' || eventData?.status === 'DRAFT' ? (
-                <button
-                  onClick={handleStartEvent}
-                  className="bg-[#34A853] hover:bg-[#2d9448] text-white font-bold px-5 py-2.5 rounded-xl flex items-center gap-2 shadow-sm transition-all hover:scale-105 active:scale-95"
-                >
-                  <PlayCircle className="w-4 h-4" /> Start Event
-                </button>
-              ) : (
-                <Link
-                  to="/admin/round"
-                  className="bg-[#4285F4] hover:bg-[#3367D6] text-white font-bold px-5 py-2.5 rounded-xl flex items-center gap-2 shadow-sm transition-all hover:scale-105 active:scale-95"
-                >
-                  <PlayCircle className="w-4 h-4" /> Manage Round {stats.currentRoundNumber}
-                </Link>
-              )}
+              <Link
+                to="/admin/round"
+                className="bg-[#4285F4] hover:bg-[#3367D6] text-white font-bold px-5 py-2.5 rounded-xl flex items-center gap-2 shadow-sm transition-all hover:scale-105 active:scale-95"
+              >
+                <PlayCircle className="w-4 h-4" /> Go to Round Control
+              </Link>
             </div>
           </div>
 
