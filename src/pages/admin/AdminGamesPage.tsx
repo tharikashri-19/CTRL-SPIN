@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Navbar } from '../../components/common/Navbar';
 import { AdminSidebar } from '../../components/admin/AdminSidebar';
+import { GDGLoadingAnimation } from '../../components/common/GDGLoadingAnimation';
 import { api } from '../../services/api';
 import { Game } from '../../types';
 import {
@@ -27,7 +28,14 @@ import {
   Users,
   Disc,
   Clock,
-  ChevronRight
+  ChevronRight,
+  Dices,
+  Image,
+  Camera,
+  PenTool,
+  Pencil,
+  BookOpen,
+  Scroll
 } from 'lucide-react';
 
 const GDG_COLORS = [
@@ -38,6 +46,13 @@ const GDG_COLORS = [
 ];
 
 export const PREDEFINED_ICONS = [
+  { id: 'dice', name: 'Dice', Icon: Dices },
+  { id: 'photo', name: 'Photo', Icon: Image },
+  { id: 'camera', name: 'Camera', Icon: Camera },
+  { id: 'pen', name: 'Pen', Icon: PenTool },
+  { id: 'pencil', name: 'Pencil', Icon: Pencil },
+  { id: 'story', name: 'Story', Icon: BookOpen },
+  { id: 'scroll', name: 'Scroll', Icon: Scroll },
   { id: 'brain', name: 'Brain', Icon: Brain },
   { id: 'code', name: 'Code', Icon: Code },
   { id: 'puzzle', name: 'Puzzle', Icon: Puzzle },
@@ -218,7 +233,16 @@ export const AdminGamesPage: React.FC = () => {
   };
 
   const getGameIconComponent = (iconId?: string) => {
-    const found = PREDEFINED_ICONS.find(i => i.id === iconId);
+    if (!iconId) return Gamepad2;
+    const lower = iconId.toLowerCase().trim();
+    if (lower === 'dice' || lower === 'dices') return Dices;
+    if (lower === 'photo' || lower === 'picture' || lower === 'image') return Image;
+    if (lower === 'camera') return Camera;
+    if (lower === 'pen' || lower === 'pentool') return PenTool;
+    if (lower === 'pencil') return Pencil;
+    if (lower === 'story' || lower === 'book' || lower === 'bookopen') return BookOpen;
+    if (lower === 'scroll') return Scroll;
+    const found = PREDEFINED_ICONS.find(i => i.id === lower);
     return found ? found.Icon : Gamepad2;
   };
 
@@ -230,14 +254,22 @@ export const AdminGamesPage: React.FC = () => {
         <AdminSidebar />
 
         <main className="flex-1 p-4 sm:p-6 space-y-6">
-          
-          {/* Header */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-200 pb-4 gap-4">
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-mono uppercase tracking-widest text-[#4285F4] font-bold">
-                  GAME CONFIGURATION
-                </span>
+          {loading ? (
+            <GDGLoadingAnimation
+              message="LOADING COMPETITION GAMES..."
+              subMessage="Fetching challenge types, wheel configs and team allocations..."
+              fullScreen={false}
+              size={130}
+            />
+          ) : (
+            <>
+              {/* Header */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-200 pb-4 gap-4">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-mono uppercase tracking-widest text-[#4285F4] font-bold">
+                      GAME CONFIGURATION
+                    </span>
                 <span className="px-2.5 py-0.5 rounded-full bg-blue-50 text-[#4285F4] border border-blue-200 text-xs font-mono font-black">
                   {activeGames.length} / 4 MAX ACTIVE
                 </span>
@@ -319,7 +351,7 @@ export const AdminGamesPage: React.FC = () => {
             <div className="flex items-center gap-2">
               <Info className="w-4 h-4 text-[#4285F4] flex-shrink-0" />
               <span>
-                <strong>Wheel Flexibility:</strong> Choose from <strong>10 predefined visual icons</strong>. The spin wheel automatically balances slices for 2, 3, or 4 active challenges.
+                <strong>Wheel Flexibility:</strong> Choose from <strong>{PREDEFINED_ICONS.length} visual icons</strong> (Dice, Photo, Pen, Story, Brain, Code, Puzzle, etc.). The spin wheel automatically balances slices for 2, 3, or 4 active challenges.
               </span>
             </div>
           </div>
@@ -333,7 +365,7 @@ export const AdminGamesPage: React.FC = () => {
               return (
                 <div
                   key={game.id}
-                  className={`p-6 rounded-2xl bg-white border-2 shadow-sm flex flex-col justify-between gap-4 transition-all hover:shadow-md ${
+                  className={`p-4 sm:p-6 rounded-2xl bg-white border-2 shadow-sm flex flex-col justify-between gap-4 transition-all hover:shadow-md ${
                     isActive ? 'border-slate-200' : 'border-dashed border-slate-300 opacity-60'
                   }`}
                 >
@@ -352,12 +384,12 @@ export const AdminGamesPage: React.FC = () => {
                         />
                       </div>
 
-                      {/* 10 Visual Predefined Icons Picker (Edit Mode) */}
+                      {/* Visual Predefined Icons Picker (Edit Mode) */}
                       <div>
                         <label className="text-[11px] font-mono uppercase font-bold text-slate-400 block mb-1.5">
-                          Select Visual Icon (10 Predefined Options)
+                          Select Visual Icon ({PREDEFINED_ICONS.length} Options)
                         </label>
-                        <div className="grid grid-cols-5 gap-2">
+                        <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-2 max-h-48 overflow-y-auto p-2.5 bg-slate-50 rounded-xl border border-slate-200">
                           {PREDEFINED_ICONS.map(({ id, name, Icon }) => {
                             const isSelected = editingIcon === id;
                             return (
@@ -368,11 +400,11 @@ export const AdminGamesPage: React.FC = () => {
                                 className={`p-2 rounded-xl border-2 flex flex-col items-center justify-center gap-1 transition-all ${
                                   isSelected
                                     ? 'border-[#4285F4] bg-blue-50 text-[#4285F4] ring-2 ring-[#4285F4]/30 scale-105 shadow-sm'
-                                    : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-300 hover:bg-slate-100'
+                                    : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-100'
                                 }`}
                                 title={name}
                               >
-                                <Icon className="w-5 h-5" />
+                                <Icon className="w-4 h-4 sm:w-5 sm:h-5" />
                                 <span className="text-[9px] font-mono font-bold truncate max-w-full">
                                   {name}
                                 </span>
@@ -420,38 +452,38 @@ export const AdminGamesPage: React.FC = () => {
                       </div>
                     </div>
                   ) : (
-                    <div>
-                      <div className="flex items-center justify-between gap-4">
+                    <div className="space-y-3">
+                      <div className="flex items-start sm:items-center justify-between gap-2.5 sm:gap-4">
                         <div
                           onClick={() => handleOpenGameTeams(game)}
-                          className="flex items-center gap-4 cursor-pointer flex-1 group"
+                          className="flex items-center gap-3 sm:gap-4 cursor-pointer flex-1 min-w-0 group"
                           title="Click to view teams assigned across rounds"
                         >
                           <div
-                            className="w-13 h-13 rounded-2xl flex items-center justify-center text-white shadow-md p-3 group-hover:scale-105 transition-transform flex-shrink-0"
+                            className="w-11 h-11 sm:w-13 sm:h-13 rounded-2xl flex items-center justify-center text-white shadow-md p-2.5 sm:p-3 group-hover:scale-105 transition-transform flex-shrink-0"
                             style={{ backgroundColor: game.color || '#4285F4' }}
                           >
-                            <GameIcon className="w-6 h-6 text-white" />
+                            <GameIcon className="w-5 h-5 sm:w-6 sm:h-6 text-white" />
                           </div>
-                          <div>
-                            <div className="flex items-center gap-2">
-                              <h3 className="font-extrabold text-xl text-slate-900 group-hover:text-[#4285F4] transition-colors">
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                              <h3 className="font-extrabold text-base sm:text-xl text-slate-900 group-hover:text-[#4285F4] transition-colors truncate">
                                 {game.game_name}
                               </h3>
                               {!isActive && (
-                                <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 text-[10px] font-mono font-bold">
+                                <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 text-[10px] font-mono font-bold whitespace-nowrap">
                                   Inactive
                                 </span>
                               )}
                             </div>
-                            <div className="flex items-center gap-2 text-xs font-mono font-bold text-slate-400 mt-1">
+                            <div className="flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs font-mono font-bold text-slate-400 mt-0.5 flex-wrap">
                               <span className="flex items-center gap-1">
-                                <GameIcon className="w-3.5 h-3.5" style={{ color: game.color }} />
+                                <GameIcon className="w-3 h-3 sm:w-3.5 sm:h-3.5" style={{ color: game.color }} />
                                 {PREDEFINED_ICONS.find(i => i.id === game.icon)?.name || game.icon || 'Gamepad'}
                               </span>
                               <span>·</span>
                               <span className="flex items-center gap-1">
-                                <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: game.color }} />
+                                <span className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full flex-shrink-0" style={{ backgroundColor: game.color }} />
                                 {game.color}
                               </span>
                             </div>
@@ -460,7 +492,7 @@ export const AdminGamesPage: React.FC = () => {
 
                         {/* Action Buttons (Disabled when locked) */}
                         {!isLocked ? (
-                          <div className="flex items-center gap-1.5 flex-shrink-0">
+                          <div className="flex items-center gap-1 sm:gap-1.5 flex-shrink-0">
                             {/* Edit Button */}
                             <button
                               onClick={() => {
@@ -469,36 +501,36 @@ export const AdminGamesPage: React.FC = () => {
                                 setEditingColor(game.color || '#4285F4');
                                 setEditingIcon(game.icon || 'brain');
                               }}
-                              className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 transition-all"
+                              className="p-1.5 sm:p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 transition-all"
                               title="Edit Game"
                             >
-                              <Edit2 className="w-4 h-4" />
+                              <Edit2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                             </button>
 
                             {/* Toggle Active / Inactive */}
                             <button
                               onClick={() => handleToggleActive(game)}
-                              className={`p-2 rounded-xl transition-all ${
+                              className={`p-1.5 sm:p-2 rounded-xl transition-all ${
                                 isActive
                                   ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
                                   : 'bg-slate-100 text-slate-400 hover:bg-slate-200'
                               }`}
                               title={isActive ? 'Deactivate from Wheel' : 'Activate on Wheel'}
                             >
-                              <Power className="w-4 h-4" />
+                              <Power className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                             </button>
 
                             {/* Delete Button */}
                             <button
                               onClick={() => handleDeleteGame(game.id, game.game_name)}
-                              className="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 transition-all"
+                              className="p-1.5 sm:p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 transition-all"
                               title="Delete / Remove Game"
                             >
-                              <Trash2 className="w-4 h-4" />
+                              <Trash2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                             </button>
                           </div>
                         ) : (
-                          <span className="px-2.5 py-1 rounded-xl bg-slate-100 text-slate-400 text-xs font-mono font-bold flex items-center gap-1 flex-shrink-0">
+                          <span className="px-2 sm:px-2.5 py-1 rounded-xl bg-slate-100 text-slate-400 text-[10px] sm:text-xs font-mono font-bold flex items-center gap-1 flex-shrink-0">
                             <Lock className="w-3 h-3" /> Locked
                           </span>
                         )}
@@ -508,14 +540,14 @@ export const AdminGamesPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => handleOpenGameTeams(game)}
-                        className="w-full mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-xs font-mono font-bold text-[#4285F4] hover:text-[#3367d6] transition-colors group"
+                        className="w-full pt-2.5 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-2 text-xs font-mono font-bold text-[#4285F4] hover:text-[#3367d6] transition-colors group text-left"
                       >
-                        <span className="flex items-center gap-1.5">
-                          <Users className="w-3.5 h-3.5 text-[#4285F4]" />
-                          View Assigned Teams & Round Scores
+                        <span className="flex items-center gap-1.5 text-[11px] sm:text-xs truncate">
+                          <Users className="w-3.5 h-3.5 text-[#4285F4] flex-shrink-0" />
+                          <span className="truncate">View Assigned Teams & Round Scores</span>
                         </span>
-                        <span className="px-2.5 py-1 rounded-lg bg-blue-50 group-hover:bg-blue-100 text-[#4285F4] text-[11px] font-mono font-extrabold flex items-center gap-1 transition-colors">
-                          Rounds View <ChevronRight className="w-3.5 h-3.5" />
+                        <span className="self-end sm:self-auto px-2.5 py-1 rounded-lg bg-blue-50 group-hover:bg-blue-100 text-[#4285F4] text-[10px] sm:text-[11px] font-mono font-extrabold flex items-center gap-1 transition-colors whitespace-nowrap">
+                          Rounds View <ChevronRight className="w-3.5 h-3.5 flex-shrink-0" />
                         </span>
                       </button>
                     </div>
@@ -525,14 +557,14 @@ export const AdminGamesPage: React.FC = () => {
             })}
           </div>
 
-          {/* Add Game Modal with 10 Visual Predefined Icons */}
+          {/* Add Game Modal with Visual Predefined Icons */}
           {showAddModal && !isLocked && (
             <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
-              <div className="w-full max-w-lg bg-white border border-slate-200 rounded-3xl p-7 space-y-5 shadow-2xl animate-in fade-in zoom-in-95 duration-200">
+              <div className="w-full max-w-lg bg-white border border-slate-200 rounded-3xl p-5 sm:p-7 space-y-5 shadow-2xl animate-in fade-in zoom-in-95 duration-200 max-h-[90vh] overflow-y-auto">
                 <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                   <div>
                     <span className="text-xs font-mono uppercase text-[#4285F4] font-bold">WHEEL CUSTOMIZATION</span>
-                    <h3 className="text-2xl font-black text-slate-900">
+                    <h3 className="text-xl sm:text-2xl font-black text-slate-900">
                       ADD CHALLENGE ({activeGames.length + 1}/4)
                     </h3>
                   </div>
@@ -560,12 +592,12 @@ export const AdminGamesPage: React.FC = () => {
                     />
                   </div>
 
-                  {/* 10 Predefined Visual Icons Selection Grid */}
+                  {/* Predefined Visual Icons Selection Grid */}
                   <div>
                     <label className="block text-xs font-mono font-bold uppercase text-slate-500 mb-1.5">
-                      SELECT CHALLENGE ICON (10 VISUAL OPTIONS)
+                      SELECT CHALLENGE ICON ({PREDEFINED_ICONS.length} VISUAL OPTIONS)
                     </label>
-                    <div className="grid grid-cols-5 gap-2 p-3 bg-slate-50 rounded-2xl border border-slate-200">
+                    <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-2 max-h-48 overflow-y-auto p-3 bg-slate-50 rounded-2xl border border-slate-200">
                       {PREDEFINED_ICONS.map(({ id, name, Icon }) => {
                         const isSelected = newGameIcon === id;
                         return (
@@ -573,15 +605,15 @@ export const AdminGamesPage: React.FC = () => {
                             key={id}
                             type="button"
                             onClick={() => setNewGameIcon(id)}
-                            className={`p-2.5 rounded-xl border-2 flex flex-col items-center justify-center gap-1.5 transition-all ${
+                            className={`p-2 sm:p-2.5 rounded-xl border-2 flex flex-col items-center justify-center gap-1 transition-all ${
                               isSelected
                                 ? 'border-[#4285F4] bg-white text-[#4285F4] ring-2 ring-[#4285F4]/30 scale-105 shadow-md'
                                 : 'border-transparent bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-100/80'
                             }`}
                             title={name}
                           >
-                            <Icon className="w-6 h-6" />
-                            <span className="text-[10px] font-mono font-bold truncate max-w-full">
+                            <Icon className="w-5 h-5 sm:w-6 sm:h-6" />
+                            <span className="text-[9px] sm:text-[10px] font-mono font-bold truncate max-w-full">
                               {name}
                             </span>
                           </button>
@@ -802,6 +834,8 @@ export const AdminGamesPage: React.FC = () => {
 
               </div>
             </div>
+          )}
+            </>
           )}
 
         </main>

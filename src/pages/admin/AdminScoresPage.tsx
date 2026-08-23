@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Navbar } from '../../components/common/Navbar';
 import { AdminSidebar } from '../../components/admin/AdminSidebar';
 import { LeaderboardPreviewModal } from '../../components/admin/LeaderboardPreviewModal';
+import { GDGLoadingAnimation } from '../../components/common/GDGLoadingAnimation';
 import { api } from '../../services/api';
 import {
   Edit3,
@@ -200,14 +201,22 @@ export const AdminScoresPage: React.FC = () => {
         <AdminSidebar />
 
         <main className="flex-1 p-4 sm:p-6 space-y-6">
-          
-          {/* Header */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-200 pb-4 gap-4">
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-mono uppercase tracking-widest text-[#EA4335] font-bold">
-                  EVALUATION ROOM
-                </span>
+          {loading ? (
+            <GDGLoadingAnimation
+              message="SYNCHRONIZING SCORE ENTRY..."
+              subMessage="Loading round team assignments, locked scores & evaluation bounds..."
+              fullScreen={false}
+              size={130}
+            />
+          ) : (
+            <>
+              {/* Header */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-200 pb-4 gap-4">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-mono uppercase tracking-widest text-[#EA4335] font-bold">
+                      EVALUATION ROOM
+                    </span>
                 <span className="px-2.5 py-0.5 rounded-full bg-red-50 text-[#EA4335] border border-red-200 text-xs font-mono font-black">
                   {scoredCount} / {allTeams.length} TEAMS SCORED
                 </span>
@@ -402,6 +411,8 @@ export const AdminScoresPage: React.FC = () => {
               onClose={() => setShowPreviewModal(false)}
               onConfirm={handleConfirmSubmitScores}
             />
+          )}
+            </>
           )}
 
         </main>

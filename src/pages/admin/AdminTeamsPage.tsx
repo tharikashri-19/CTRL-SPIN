@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Navbar } from '../../components/common/Navbar';
 import { AdminSidebar } from '../../components/admin/AdminSidebar';
+import { GDGLoadingAnimation } from '../../components/common/GDGLoadingAnimation';
 import { api } from '../../services/api';
 import { Team } from '../../types';
 import { Users, Plus, Edit2, Trash2, History, Search, X, Check, Award, Target } from 'lucide-react';
@@ -114,20 +115,28 @@ export const AdminTeamsPage: React.FC = () => {
         <AdminSidebar />
 
         <main className="flex-1 p-4 sm:p-6 space-y-6">
-          
-          <div className="flex items-center justify-between border-b border-slate-200 pb-4">
-            <div>
-              <span className="text-xs font-mono uppercase tracking-widest text-[#4285F4] font-bold">
-                TEAM MANAGEMENT
-              </span>
-              <h1 className="text-3xl font-black text-slate-900 tracking-tight">
-                REGISTERED TEAMS ({teams.length})
-              </h1>
-              <p className="text-slate-500 text-sm font-sans mt-1">
-                Add, manage, and inspect performance history for participating competition teams.
-              </p>
-            </div>
-          </div>
+          {loading ? (
+            <GDGLoadingAnimation
+              message="LOADING TEAMS..."
+              subMessage="Fetching registered teams, rankings & performance history..."
+              fullScreen={false}
+              size={130}
+            />
+          ) : (
+            <>
+              <div className="flex items-center justify-between border-b border-slate-200 pb-4">
+                <div>
+                  <span className="text-xs font-mono uppercase tracking-widest text-[#4285F4] font-bold">
+                    TEAM MANAGEMENT
+                  </span>
+                  <h1 className="text-3xl font-black text-slate-900 tracking-tight">
+                    REGISTERED TEAMS ({teams.length})
+                  </h1>
+                  <p className="text-slate-500 text-sm font-sans mt-1">
+                    Add, manage, and inspect performance history for participating competition teams.
+                  </p>
+                </div>
+              </div>
 
           {/* Error and Success Notifications */}
           {errorMsg && (
@@ -310,6 +319,8 @@ export const AdminTeamsPage: React.FC = () => {
                 </div>
               </div>
             </div>
+          )}
+            </>
           )}
 
         </main>

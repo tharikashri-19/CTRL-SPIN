@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Navbar } from '../../components/common/Navbar';
 import { AdminSidebar } from '../../components/admin/AdminSidebar';
+import { GDGLoadingAnimation } from '../../components/common/GDGLoadingAnimation';
 import { api } from '../../services/api';
 import { getSocket } from '../../services/socket';
 import {
@@ -299,6 +300,25 @@ export const AdminRoundPage: React.FC = () => {
       setTimeout(() => setSuccessMsg(null), 3000);
     }
   };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex flex-col bg-transparent text-slate-900">
+        <Navbar />
+        <div className="flex-1 max-w-7xl w-full mx-auto flex flex-col lg:flex-row">
+          <AdminSidebar />
+          <main className="flex-1 p-4 sm:p-6 flex items-center justify-center">
+            <GDGLoadingAnimation
+              message="SYNCHRONIZING ROUND CONTROL..."
+              subMessage="Loading live round challenges, allocation wheels & timer status..."
+              fullScreen={false}
+              size={130}
+            />
+          </main>
+        </div>
+      </div>
+    );
+  }
 
   // If Not Authorized -> Show Dedicated Round Control Security Gate
   if (!isAuthorized) {

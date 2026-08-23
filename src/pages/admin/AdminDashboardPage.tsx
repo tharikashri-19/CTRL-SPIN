@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Navbar } from '../../components/common/Navbar';
 import { AdminSidebar } from '../../components/admin/AdminSidebar';
+import { GDGLoadingAnimation } from '../../components/common/GDGLoadingAnimation';
 import { api } from '../../services/api';
 import { Activity, PlayCircle, Edit3, Users, Gamepad2, Trophy, TrendingUp } from 'lucide-react';
 
@@ -46,9 +47,17 @@ export const AdminDashboardPage: React.FC = () => {
         <AdminSidebar />
 
         <main className="flex-1 p-4 sm:p-6 space-y-6">
-
-          {/* Page Header */}
-          <div className="flex items-center justify-between pb-4 border-b border-slate-200">
+          {loading ? (
+            <GDGLoadingAnimation
+              message="INITIALIZING ADMIN DASHBOARD..."
+              subMessage="Loading championship state, registered teams & round analytics..."
+              fullScreen={false}
+              size={130}
+            />
+          ) : (
+            <>
+              {/* Page Header */}
+              <div className="flex items-center justify-between pb-4 border-b border-slate-200">
             <div>
               <span className="text-[11px] font-mono uppercase tracking-widest text-[#4285F4] font-bold">
                 CTRL+SPIN CONTROL ROOM
@@ -153,6 +162,8 @@ export const AdminDashboardPage: React.FC = () => {
               </Link>
             </div>
           </div>
+            </>
+          )}
 
         </main>
       </div>

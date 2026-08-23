@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Navbar } from '../../components/common/Navbar';
 import { AdminSidebar } from '../../components/admin/AdminSidebar';
+import { GDGLoadingAnimation } from '../../components/common/GDGLoadingAnimation';
 import { api } from '../../services/api';
 import { Settings, RefreshCw, Save, AlertTriangle, Shield, Check, Eye, EyeOff, KeyRound } from 'lucide-react';
 
@@ -9,6 +10,7 @@ export const AdminSettingsPage: React.FC = () => {
   const [minAssignments, setMinAssignments] = useState(3);
   const [minScore, setMinScore] = useState(0);
   const [maxScore, setMaxScore] = useState(100);
+  const [loading, setLoading] = useState(true);
   
   const ROUND_CONTROL_PIN = 'nammathan';
   const [showResetModal, setShowResetModal] = useState(false);
@@ -20,6 +22,7 @@ export const AdminSettingsPage: React.FC = () => {
 
   const fetchSettings = async () => {
     try {
+      setLoading(true);
       const data = await api.getEventStatus();
       if (data.event) {
         setEventName(data.event.event_name);
@@ -29,6 +32,8 @@ export const AdminSettingsPage: React.FC = () => {
       }
     } catch (e) {
       console.error(e);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -92,20 +97,28 @@ export const AdminSettingsPage: React.FC = () => {
         <AdminSidebar />
 
         <main className="flex-1 p-4 sm:p-6 space-y-6">
-          
-          <div className="flex items-center justify-between border-b border-slate-200 pb-4">
-            <div>
-              <span className="text-xs font-mono uppercase tracking-widest text-[#4285F4] font-bold">
-                EVENT CONFIGURATION
-              </span>
-              <h1 className="text-3xl font-black text-slate-900 tracking-tight">
-                EVENT & DISTRIBUTION SETTINGS
-              </h1>
-              <p className="text-slate-500 text-sm font-sans mt-1">
-                Configure competition title, score bounds, and system reset parameters.
-              </p>
-            </div>
-          </div>
+          {loading ? (
+            <GDGLoadingAnimation
+              message="SYNCHRONIZING EVENT SETTINGS..."
+              subMessage="Loading championship titles, evaluation criteria & system configs..."
+              fullScreen={false}
+              size={130}
+            />
+          ) : (
+            <>
+              <div className="flex items-center justify-between border-b border-slate-200 pb-4">
+                <div>
+                  <span className="text-xs font-mono uppercase tracking-widest text-[#4285F4] font-bold">
+                    EVENT CONFIGURATION
+                  </span>
+                  <h1 className="text-3xl font-black text-slate-900 tracking-tight">
+                    EVENT & DISTRIBUTION SETTINGS
+                  </h1>
+                  <p className="text-slate-500 text-sm font-sans mt-1">
+                    Configure competition title, score bounds, and system reset parameters.
+                  </p>
+                </div>
+              </div>
 
           {message && (
             <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm font-bold flex items-center gap-2">
@@ -264,6 +277,8 @@ export const AdminSettingsPage: React.FC = () => {
                 </form>
               </div>
             </div>
+          )}
+            </>
           )}
 
         </main>
