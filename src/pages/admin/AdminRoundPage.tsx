@@ -36,7 +36,10 @@ import {
   Send,
   Trash2,
   Clock,
-  Radio
+  Radio,
+  Gamepad2,
+  Loader2,
+  Sparkles
 } from 'lucide-react';
 import { downloadLeaderboardTxt } from '../../utils/exportTxt';
 import { DisplayMessage } from '../../types';
@@ -51,11 +54,19 @@ export const AdminRoundPage: React.FC = () => {
 
   const [currentRoundData, setCurrentRoundData] = useState<any>(null);
   const [eventData, setEventData] = useState<any>(null);
+  const [games, setGames] = useState<any[]>([]);
   const [totalRounds, setTotalRounds] = useState<number>(() => {
     const saved = localStorage.getItem('ctrl_spin_total_rounds');
     return saved ? parseInt(saved, 10) : 3;
   });
   const [totalRoundsInput, setTotalRoundsInput] = useState<number>(3);
+
+  // Manual Game Assignment State
+  const [selectedManualTeamId, setSelectedManualTeamId] = useState<number | ''>('');
+  const [selectedManualGameId, setSelectedManualGameId] = useState<number | ''>('');
+  const [isManualAssigning, setIsManualAssigning] = useState<boolean>(false);
+  const [inlineAssigningTeamId, setInlineAssigningTeamId] = useState<number | null>(null);
+  const [inlineSelectedGames, setInlineSelectedGames] = useState<Record<number, number>>({});
 
   // Display Board Announcement Messages State
   const [displayMessages, setDisplayMessages] = useState<DisplayMessage[]>([]);
@@ -80,14 +91,26 @@ export const AdminRoundPage: React.FC = () => {
   const fetchRoundData = async () => {
     try {
       setLoading(true);
-      const [roundRes, eventRes, msgsRes] = await Promise.all([
+      const [roundRes, eventRes, msgsRes, gamesRes] = await Promise.all([
         api.getCurrentRound(),
         api.getEventStatus(),
-        api.getDisplayMessages().catch(() => [])
+        api.getDisplayMessages().catch(() => []),
+        api.getGames().catch(() => [])
       ]);
       setCurrentRoundData(roundRes);
       setEventData(eventRes.event);
       setDisplayMessages(msgsRes || []);
+      setGames(gamesRes || []);
+
+      if (roundRes?.assignments) {
+        const map: Record<number, number> = {};
+        for (const a of roundRes.assignments) {
+          if (a.team_id && a.game_id) {
+            map[a.team_id] = a.game_id;
+          }
+        }
+        setInlineSelectedGames(prev => ({ ...map, ...prev }));
+      }
 
       const serverRounds = eventRes.event?.total_rounds || (localStorage.getItem('ctrl_spin_total_rounds') ? parseInt(localStorage.getItem('ctrl_spin_total_rounds')!, 10) : 3);
       setTotalRounds(serverRounds);
@@ -298,6 +321,39 @@ export const AdminRoundPage: React.FC = () => {
       setTotalRounds(totalRoundsInput);
       setSuccessMsg(`Total planned rounds set to ${totalRoundsInput}.`);
       setTimeout(() => setSuccessMsg(null), 3000);
+    }
+  };
+
+  const handleAssignGame = async (teamId: number, gameId: number) => {
+    if (!activeRound) {
+      setErrorMsg('No active round found. Please start a round first to assign games.');
+      return;
+    }
+    if (!teamId || !gameId) {
+      setErrorMsg('Please select both a team and a game challenge.');
+      return;
+    }
+
+    try {
+      setErrorMsg(null);
+      setInlineAssigningTeamId(teamId);
+      setIsManualAssigning(true);
+
+      const teamObj = allTeams.find((t: any) => t.id === teamId);
+      const gameObj = games.find((g: any) => g.id === gameId);
+
+      await api.assignTeamGame(activeRound.id, teamId, gameId);
+      
+      setSuccessMsg(`Successfully allocated "${gameObj?.game_name || 'Game'}" to ${teamObj?.team_name || 'Team'}!`);
+      setTimeout(() => setSuccessMsg(null), 4000);
+      
+      setInlineSelectedGames(prev => ({ ...prev, [teamId]: gameId }));
+      await fetchRoundData();
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Failed to manually assign game to team.');
+    } finally {
+      setInlineAssigningTeamId(null);
+      setIsManualAssigning(false);
     }
   };
 
@@ -526,9 +582,16 @@ export const AdminRoundPage: React.FC = () => {
 
           {/* Alerts */}
           {errorMsg && (
-            <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-sm flex items-center gap-2.5 font-bold">
+            <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-sm flex items-center gap-2.5 font-bold animate-fadeIn">
               <AlertCircle className="w-5 h-5 flex-shrink-0" />
               <span>{errorMsg}</span>
+            </div>
+          )}
+
+          {successMsg && (
+            <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-300 text-emerald-800 text-sm flex items-center gap-2.5 font-bold shadow-sm animate-fadeIn">
+              <CheckCircle className="w-5 h-5 text-[#34A853] flex-shrink-0" />
+              <span>{successMsg}</span>
             </div>
           )}
 
@@ -860,6 +923,112 @@ export const AdminRoundPage: React.FC = () => {
             </div>
           )}
 
+          {/* MANUAL GAME ASSIGNMENT (DROPDOWN OVERRIDE / ERROR RECOVERY TOOL) */}
+          <div className="p-5 sm:p-6 rounded-3xl bg-white border-2 border-slate-200 shadow-sm space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-100 pb-3 gap-2">
+              <div className="flex items-center gap-2.5">
+                <div className="w-10 h-10 rounded-2xl bg-[#4285F4]/10 text-[#4285F4] flex items-center justify-center flex-shrink-0">
+                  <Gamepad2 className="w-5 h-5 text-[#4285F4]" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-base sm:text-lg font-black text-slate-900 tracking-tight">
+                      MANUAL GAME ALLOCATION (DROPDOWN)
+                    </h3>
+                    <span className="px-2 py-0.5 rounded-full bg-blue-50 text-[#4285F4] text-[10px] font-mono font-bold border border-blue-200">
+                      ROUND CONTROL ONLY
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-500 font-sans">
+                    Manually assign or override game challenges for any team using dropdown selection if a spin error occurred or manual allocation is needed.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+              {/* Select Team */}
+              <div>
+                <label className="block text-[11px] font-mono font-bold uppercase text-slate-500 mb-1.5 tracking-wider">
+                  1. Select Team:
+                </label>
+                <select
+                  value={selectedManualTeamId}
+                  onChange={(e) => {
+                    const tId = e.target.value ? Number(e.target.value) : '';
+                    setSelectedManualTeamId(tId);
+                    if (tId) {
+                      const currentAssignment = assignments.find((a: any) => a.team_id === tId);
+                      if (currentAssignment?.game_id) {
+                        setSelectedManualGameId(currentAssignment.game_id);
+                      }
+                    }
+                  }}
+                  className="w-full py-2.5 px-3 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 font-semibold text-sm focus:outline-none focus:ring-2 focus:ring-[#4285F4] focus:bg-white transition-all"
+                >
+                  <option value="">-- Choose Team ({allTeams.length} teams) --</option>
+                  {allTeams.map((team: any) => {
+                    const currentAssignment = assignments.find((a: any) => a.team_id === team.id);
+                    return (
+                      <option key={team.id} value={team.id}>
+                        {team.team_name} {currentAssignment ? `(Current: ${currentAssignment.game_name})` : '(Unallocated)'}
+                      </option>
+                    );
+                  })}
+                </select>
+              </div>
+
+              {/* Select Game */}
+              <div>
+                <label className="block text-[11px] font-mono font-bold uppercase text-slate-500 mb-1.5 tracking-wider">
+                  2. Select Game Challenge:
+                </label>
+                <select
+                  value={selectedManualGameId}
+                  onChange={(e) => setSelectedManualGameId(e.target.value ? Number(e.target.value) : '')}
+                  className="w-full py-2.5 px-3 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 font-semibold text-sm focus:outline-none focus:ring-2 focus:ring-[#4285F4] focus:bg-white transition-all"
+                >
+                  <option value="">-- Choose Game ({games.length} games) --</option>
+                  {games.map((game: any) => (
+                    <option key={game.id} value={game.id}>
+                      {game.game_name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Assign Button */}
+              <div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (selectedManualTeamId && selectedManualGameId) {
+                      handleAssignGame(Number(selectedManualTeamId), Number(selectedManualGameId));
+                    }
+                  }}
+                  disabled={!selectedManualTeamId || !selectedManualGameId || !activeRound || isManualAssigning}
+                  className={`w-full py-2.5 px-4 rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-sm ${
+                    selectedManualTeamId && selectedManualGameId && activeRound && !isManualAssigning
+                      ? 'btn-gdg-blue hover:scale-105 active:scale-95'
+                      : 'bg-slate-200 text-slate-400 cursor-not-allowed border border-slate-300'
+                  }`}
+                >
+                  {isManualAssigning ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      ASSIGNING...
+                    </>
+                  ) : (
+                    <>
+                      <Check className="w-4 h-4" />
+                      ASSIGN GAME TO TEAM
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+
           {/* Team Progress Checklist */}
           <div className="space-y-3">
             <div className="flex items-center justify-between">
@@ -883,21 +1052,22 @@ export const AdminRoundPage: React.FC = () => {
                 const hasScored = scoredTeamIds.has(team.id);
                 const assignment = assignments.find((a: any) => a.team_id === team.id);
                 const score = scores.find((s: any) => s.team_id === team.id);
+                const currentSelectedGameId = inlineSelectedGames[team.id] ?? assignment?.game_id ?? '';
 
                 return (
                   <div
                     key={team.id}
-                    className="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    className="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3 hover:border-slate-300 transition-all"
                   >
                     <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-xl bg-[#4285F4]/10 text-[#4285F4] flex items-center justify-center font-bold text-sm">
+                      <div className="w-9 h-9 rounded-xl bg-[#4285F4]/10 text-[#4285F4] flex items-center justify-center font-bold text-sm flex-shrink-0">
                         {team.team_name.charAt(0)}
                       </div>
                       <div>
                         <h4 className="font-extrabold text-base text-slate-900">{team.team_name}</h4>
-                        <div className="flex items-center gap-3 text-xs font-mono text-slate-400">
+                        <div className="flex items-center gap-2.5 text-xs font-mono text-slate-400 flex-wrap">
                           <span className="flex items-center gap-1">
-                            Game: {assignment ? <><Target className="w-3.5 h-3.5 text-[#4285F4]" /> <strong className="text-slate-800">{assignment.game_name}</strong></> : <span className="text-amber-600 font-bold flex items-center gap-1"><AlertCircle className="w-3 h-3 text-amber-600" /> Unassigned (Spin Required)</span>}
+                            Game: {assignment ? <><Target className="w-3.5 h-3.5 text-[#4285F4]" /> <strong className="text-slate-800">{assignment.game_name}</strong></> : <span className="text-amber-600 font-bold flex items-center gap-1"><AlertCircle className="w-3 h-3 text-amber-600" /> Unassigned</span>}
                           </span>
                           <span>·</span>
                           <span className="flex items-center gap-1">
@@ -907,39 +1077,81 @@ export const AdminRoundPage: React.FC = () => {
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
+                      {/* Inline Manual Dropdown Selector */}
+                      <div className="flex items-center gap-1.5 bg-slate-50 p-1.5 rounded-xl border border-slate-200">
+                        <select
+                          value={currentSelectedGameId}
+                          onChange={(e) => {
+                            const val = Number(e.target.value);
+                            setInlineSelectedGames(prev => ({ ...prev, [team.id]: val }));
+                          }}
+                          className="text-xs font-semibold py-1 px-2 rounded-lg bg-white border border-slate-200 text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#4285F4]"
+                          title="Choose game to assign manually"
+                        >
+                          <option value="" disabled>-- Select Game --</option>
+                          {games.map((g: any) => (
+                            <option key={g.id} value={g.id}>
+                              {g.game_name}
+                            </option>
+                          ))}
+                        </select>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (currentSelectedGameId) {
+                              handleAssignGame(team.id, Number(currentSelectedGameId));
+                            }
+                          }}
+                          disabled={inlineAssigningTeamId === team.id || !activeRound || !currentSelectedGameId}
+                          className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-[#4285F4] text-white text-xs font-mono font-bold transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1 shadow-sm"
+                          title="Save / assign selected game to this team"
+                        >
+                          {inlineAssigningTeamId === team.id ? (
+                            <Loader2 className="w-3 h-3 animate-spin" />
+                          ) : (
+                            <Check className="w-3 h-3" />
+                          )}
+                          {hasAssigned ? 'Update' : 'Assign'}
+                        </button>
+                      </div>
+
+                      {/* Spin button or Allocated badge */}
                       {!hasAssigned ? (
                         <Link
                           to="/admin/spin"
                           className="btn-gdg-outline text-xs flex items-center gap-1 py-1.5 px-3 font-bold"
+                          title="Spin on Wheel"
                         >
                           <Disc className="w-3.5 h-3.5 text-[#EA4335]" /> SPIN
                         </Link>
                       ) : (
-                        <span className="px-3 py-1 rounded-full bg-blue-50 text-[#4285F4] border border-blue-200 text-xs font-bold font-mono flex items-center gap-1">
+                        <span className="px-2.5 py-1 rounded-full bg-blue-50 text-[#4285F4] border border-blue-200 text-xs font-bold font-mono flex items-center gap-1 whitespace-nowrap">
                           <Check className="w-3 h-3 text-[#4285F4]" /> Allocated
                         </span>
                       )}
 
+                      {/* Marks button */}
                       {!hasScored ? (
                         hasAssigned ? (
                           <Link
                             to="/admin/scores"
-                            className="btn-gdg-blue text-xs flex items-center gap-1.5 py-1.5 px-3"
+                            className="btn-gdg-blue text-xs flex items-center gap-1.5 py-1.5 px-3 whitespace-nowrap"
                           >
                             <Edit3 className="w-3.5 h-3.5" /> ENTER MARKS
                           </Link>
                         ) : (
                           <Link
                             to="/admin/spin"
-                            className="btn-gdg-outline text-xs flex items-center gap-1.5 py-1.5 px-3 font-bold"
+                            className="btn-gdg-outline text-xs flex items-center gap-1.5 py-1.5 px-3 font-bold whitespace-nowrap"
                           >
                             <Disc className="w-3.5 h-3.5 text-[#EA4335]" /> SPIN FIRST
                           </Link>
                         )
                       ) : (
-                        <span className="px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold font-mono flex items-center gap-1">
-                          <Lock className="w-3 h-3 text-[#34A853]" /> +{score.points} PTS (Locked)
+                        <span className="px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold font-mono flex items-center gap-1 whitespace-nowrap">
+                          <Lock className="w-3 h-3 text-[#34A853]" /> +{score.points} PTS
                         </span>
                       )}
                     </div>
